@@ -13,6 +13,9 @@ import xarray as xr
 
 region = 'global'
 
+# Melt per degree-day (mm per degC day), from PI
+TEMPMELT_FACTOR = 3.5
+
 nthreads = int(os.environ.get("SLURM_CPUS_PER_TASK", 1))
 dask.config.set(scheduler="threads", num_workers=nthreads)
 
@@ -52,6 +55,17 @@ def normalize_raw(ds, band):
             f"{c} has duplicate values after snapping to 0.1 deg -- grid is not 0.1 deg"
     # Sort both axes (latitude order is mixed across the archive)
     return ds.sortby(["latitude", "longitude"])
+
+def factor_melt(solidtp, dd):
+    # Pack is cumsum(solidtp - melt); melt is checked against yesterday's pack
+    solidtp = np.nan_to_num(solidtp)
+    dd = np.nan_to_num(dd)
+    melt = np.zeros_like(dd)
+    pack = np.zeros(dd.shape[:-1])
+    for t in range(dd.shape[-1]):
+        melt[..., t] = np.where(pack > 0, TEMPMELT_FACTOR * dd[..., t], 0.0)
+        pack = pack + solidtp[..., t] - melt[..., t]
+    return melt
 
 # Snow: outputs go in their own snow subfolder
 snowdir = os.path.join(testdir, "snow")
@@ -117,8 +131,17 @@ for band in bands_todo:
 
     solidtp = tp * f_below
     liquidtp = tp - solidtp
-    tempmelt_dd = dd
-    tempmelt_tpdd = tp * dd
+
+    # Melt needs the whole daily series in one chunk, in smaller tiles for memory
+    solidtp_t = solidtp.chunk({"valid_time": -1, "latitude": 50, "longitude": 50})
+    dd_t = dd.chunk({"valid_time": -1, "latitude": 50, "longitude": 50})
+    tempmelt_factor = xr.apply_ufunc(
+        factor_melt, solidtp_t, dd_t,
+        input_core_dims=[["valid_time"], ["valid_time"]],
+        output_core_dims=[["valid_time"]],
+        dask="parallelized",
+        output_dtypes=[np.float64],
+    ).where(valid)
 
     products = [
         ("solidtp", solidtp, "mm",
@@ -126,11 +149,12 @@ for band in bands_todo:
          "(sine curve between tmin and tmax)"),
         ("liquidtp", liquidtp, "mm",
          "Monthly sum of daily tp_total - solidtp"),
-        ("tempmelt_dd", tempmelt_dd, "degC day",
+        ("dd", dd, "degC day",
          "Monthly sum of daily degree-days above 0 C "
          "(single sine between tmin and tmax)"),
-        ("tempmelt_tpdd", tempmelt_tpdd, "mm degC day",
-         "Monthly sum of daily tp_total x daily degree-days above 0 C"),
+        ("tempmelt_factor", tempmelt_factor, "mm",
+         "Monthly sum of daily TEMPMELT_FACTOR x degree-days above 0 C "
+         "on days when the snow pack is positive"),
     ]
     monthly = []
     for name, daily, units, long_name in products:

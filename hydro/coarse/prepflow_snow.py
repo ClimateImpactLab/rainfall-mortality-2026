@@ -1,5 +1,5 @@
 # Copy of prepflow.py that routes the transform_snow.py variables (solidtp,
-# liquidtp, tempmelt_dd, tempmelt_tpdd). 
+# liquidtp, dd, tempmelt_factor). 
 # Changes from prepflow.py are marked "Snow:"
 #
 # Input:  test/snow/global_monthly_snow_band{0..7}.nc4 from transform_snow.py
@@ -200,7 +200,7 @@ for region in regions:
 
         newvars = []
         # Snow: the transform_snow.py variables
-        for var in ["solidtp", "liquidtp", "tempmelt_dd", "tempmelt_tpdd"]:
+        for var in ["solidtp", "liquidtp", "dd", "tempmelt_factor"]:
             rain_sub = sub_year[var]  # (time, y, x)
 
             cum_rain_sub = xr.apply_ufunc(
