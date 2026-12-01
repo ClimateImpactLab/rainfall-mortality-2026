@@ -1,9 +1,9 @@
 # Copy of transform.py that builds snow and melt variables from daily tp_total,
-# tmin and tmax instead of SWE. 
+# tmin and tmax instead of SWE.
 # Changes from transform.py are marked "Snow:".
 #
-# Input:  raw/daily/global/{tp_total,tmin,tmax}/ 
-# Output: processed/monthly/test/snow/global_monthly_snow_band{0..7}.nc4 
+# Input:  raw/daily/global/{tp_total,tmin,tmax}/
+# Output: processed/monthly/test/snow/global_monthly_snow_band{0..7}.nc4
 
 import functools
 import os
@@ -21,9 +21,7 @@ dask.config.set(scheduler="threads", num_workers=nthreads)
 
 CHUNKS = {"latitude": 200, "longitude": 200}
 
-# The global run is too long for one 36-hour job, so each array task
-# processes one latitude strip. 200 rows matches the 200 x 200 chunks 
-# of the global files and the grid has 1472 rows (90 to -57.1).
+# One array task per 200-row latitude strip (the grid has 1472 rows)
 LAT_ROWS = 1472
 BAND_ROWS = 200
 bands = list(range(int(np.ceil(LAT_ROWS / BAND_ROWS))))
@@ -56,16 +54,14 @@ def normalize_raw(ds, band):
     # Sort both axes (latitude order is mixed across the archive)
     return ds.sortby(["latitude", "longitude"])
 
-def factor_melt(solidtp, dd):
-    # Pack is cumsum(solidtp - melt); melt is checked against yesterday's pack
-    solidtp = np.nan_to_num(solidtp)
-    dd = np.nan_to_num(dd)
+def factor_melt(solidtp, dd, pack):
+    # Melt only if yesterday's pack > 0; pack = cumsum(solidtp - melt).
+    # Arrays are (day, lat, lon); pack (lat, lon) carries over to the next year
     melt = np.zeros_like(dd)
-    pack = np.zeros(dd.shape[:-1])
-    for t in range(dd.shape[-1]):
-        melt[..., t] = np.where(pack > 0, TEMPMELT_FACTOR * dd[..., t], 0.0)
-        pack = pack + solidtp[..., t] - melt[..., t]
-    return melt
+    for t in range(dd.shape[0]):
+        melt[t] = np.where(pack > 0, TEMPMELT_FACTOR * dd[t], 0.0)
+        pack = pack + solidtp[t] - melt[t]
+    return melt, pack
 
 # Snow: outputs go in their own snow subfolder
 snowdir = os.path.join(testdir, "snow")
@@ -81,7 +77,7 @@ for band in bands_todo:
     preprocess = functools.partial(normalize_raw, band=band)
 
     indir = "/project/cil/gcp/climate/ERA5-LAND-GLOBAL/raw/daily/" + region
-    # Snow: tp_total, tmin and tmax 
+    # Snow: tp_total, tmin and tmax
     ds_tp = xr.open_mfdataset(
         os.path.join(indir, f"tp_total/era5land_{region}_tp_total_*.nc4"),
         combine="by_coords",
@@ -105,14 +101,14 @@ for band in bands_todo:
     )
 
     # ERA5-LAND ocean cells are NaN
-    land_mask = ds_tp["tp_total"].isel(valid_time=0).notnull()
+    land_mask = ds_tp["tp_total"].isel(valid_time=0).notnull().compute()
 
     # Snow: construct snow and melt variables
     tp = ds_tp["tp_total"].astype("float64")
     tmin = ds_tmin["tmin"].astype("float64")
     tmax = ds_tmax["tmax"].astype("float64")
 
-    # Each day follows T = M + A sin(phi) between tmin and tmax 
+    # Each day follows T = M + A sin(phi) between tmin and tmax
     M = (tmax + tmin) / 2
     A = (tmax - tmin) / 2
 
@@ -124,7 +120,7 @@ for band in bands_todo:
     dd_cross = M * (1 - f_cross) + np.sqrt((-tmin * tmax).clip(min=0)) / np.pi
     dd = xr.where(tmin >= 0, M, xr.where(tmax <= 0, 0.0, dd_cross)).clip(min=0)
 
-    # Days with tmin or tmax missing 
+    # Days with tmin or tmax missing
     valid = tmin.notnull() & tmax.notnull()
     f_below = f_below.where(valid)
     dd = dd.where(valid)
@@ -132,39 +128,34 @@ for band in bands_todo:
     solidtp = tp * f_below
     liquidtp = tp - solidtp
 
-    # Melt needs the whole daily series in one chunk, in smaller tiles for memory
-    solidtp_t = solidtp.chunk({"valid_time": -1, "latitude": 50, "longitude": 50})
-    dd_t = dd.chunk({"valid_time": -1, "latitude": 50, "longitude": 50})
-    tempmelt_factor = xr.apply_ufunc(
-        factor_melt, solidtp_t, dd_t,
-        input_core_dims=[["valid_time"], ["valid_time"]],
-        output_core_dims=[["valid_time"]],
-        dask="parallelized",
-        output_dtypes=[np.float64],
-    ).where(valid)
-
-    products = [
-        ("solidtp", solidtp, "mm",
-         "Monthly sum of daily tp_total x share of the day below 0 C "
-         "(sine curve between tmin and tmax)"),
-        ("liquidtp", liquidtp, "mm",
-         "Monthly sum of daily tp_total - solidtp"),
-        ("dd", dd, "degC day",
-         "Monthly sum of daily degree-days above 0 C "
-         "(single sine between tmin and tmax)"),
-        ("tempmelt_factor", tempmelt_factor, "mm",
-         "Monthly sum of daily TEMPMELT_FACTOR x degree-days above 0 C "
-         "on days when the snow pack is positive"),
-    ]
+    # One year at a time: melt needs the previous day's pack, and one graph
+    # over all months ran out of memory
+    dims = ("valid_time", "latitude", "longitude")
+    pack = np.zeros((dd.sizes["latitude"], dd.sizes["longitude"]))
     monthly = []
-    for name, daily, units, long_name in products:
-        ms = daily.resample(valid_time="1MS").sum().where(land_mask)
-        ms = ms.transpose("valid_time", "latitude", "longitude").astype("float32")
-        ms.name = name
-        ms.attrs = {"units": units, "long_name": long_name}
-        monthly.append(ms)
+    for year in np.unique(dd["valid_time"].dt.year.values):
+        yr = xr.Dataset({"solidtp": solidtp.sel(valid_time=str(year)),
+                         "liquidtp": liquidtp.sel(valid_time=str(year)),
+                         "dd": dd.sel(valid_time=str(year))}).transpose(*dims).compute()
+        melt, pack = factor_melt(np.nan_to_num(yr["solidtp"].values),
+                                 np.nan_to_num(yr["dd"].values), pack)
+        melt = xr.DataArray(melt, dims=dims, coords=yr["dd"].coords).where(yr["dd"].notnull())
+        ms = yr.resample(valid_time="1MS").sum()
+        ms["tempmelt_factor"] = melt.resample(valid_time="1MS").sum()
+        monthly.append(ms.where(land_mask).astype("float32"))
+    ds_out = xr.concat(monthly, "valid_time")
 
-    ds_out = xr.merge(monthly)
+    attrs = {
+        "solidtp": ("mm", "Monthly sum of daily tp_total x share of the day below 0 C "
+                          "(sine curve between tmin and tmax)"),
+        "liquidtp": ("mm", "Monthly sum of daily tp_total - solidtp"),
+        "dd": ("degC day", "Monthly sum of daily degree-days above 0 C "
+                           "(single sine between tmin and tmax)"),
+        "tempmelt_factor": ("mm", "Monthly sum of daily TEMPMELT_FACTOR x degree-days above 0 C "
+                                  "on days when the snow pack is positive"),
+    }
+    for name, (units, long_name) in attrs.items():
+        ds_out[name].attrs = {"units": units, "long_name": long_name}
     tmp_path = os.path.join(snowdir, f"{out_name}.partial")
     ds_out.to_netcdf(tmp_path)
 
