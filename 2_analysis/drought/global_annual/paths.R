@@ -9,9 +9,11 @@
 # terms and the het vars (read by 01)
 panel_file <- "/project/cil/gcp/estimation/rainfall-mortality/mortality_data/annual/panel_update/combined_panel/03_panel_full.csv"
 
-# Reg-ready panel (made by 01, read by 02 and 04)
+# Reg-ready panel (made by 01, read by 02 and 04), next to the full panel
+het_panel_file <- "/project/cil/gcp/estimation/rainfall-mortality/mortality_data/annual/panel_update/reg_panels/drought_het_panel.rds"
+
+# Older drought files (the August panel below)
 het_panel_dir <- "/project/cil/gcp/estimation/rainfall-mortality/climate_data/ERA5-LAND/drought/global_annual"
-het_panel_file <- file.path(het_panel_dir, "global_het_panel.rds")
 
 # Old (August) panel, for --panel=old in 02
 old_panel_file <- file.path(het_panel_dir, "global_drought_panel.rds")

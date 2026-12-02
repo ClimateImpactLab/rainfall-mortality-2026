@@ -26,8 +26,8 @@
 #       country goes in one "EU" group
 #
 # Output:
-#   /project/cil/gcp/estimation/rainfall-mortality/climate_data/ERA5-LAND/
-#     drought/global_annual/global_het_panel.rds
+#   /project/cil/gcp/estimation/rainfall-mortality/mortality_data/annual/
+#     panel_update/reg_panels/drought_het_panel.rds
 # ============================================================================
 
 

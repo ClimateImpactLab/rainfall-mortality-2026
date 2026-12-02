@@ -35,8 +35,8 @@ library(patchwork)
 # ------------------
 
 # Heterogeneity panels for extreme precip and drought
-PRECIP_HET <- "/project/cil/gcp/estimation/rainfall-mortality/climate_data/ERA5-LAND/precip_heterogeneity/precip_het_panel.rds"
-DROUGHT_HET <- "/project/cil/gcp/estimation/rainfall-mortality/climate_data/ERA5-LAND/drought/global_annual/drought_het_panel.rds"
+PRECIP_HET <- "/project/cil/gcp/estimation/rainfall-mortality/mortality_data/annual/panel_update/reg_panels/precip_het_panel.rds"
+DROUGHT_HET <- "/project/cil/gcp/estimation/rainfall-mortality/mortality_data/annual/panel_update/reg_panels/drought_het_panel.rds"
 # Output folder (see ../paths.R)
 source("../paths.R")
 FIGS <- out_dir("descriptives")
