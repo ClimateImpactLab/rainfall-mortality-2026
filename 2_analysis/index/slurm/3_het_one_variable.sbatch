@@ -1,0 +1,18 @@
+#!/bin/bash
+#SBATCH --job-name=vi_drought_3_het_one_var
+#SBATCH --account=cil
+#SBATCH --partition=cil
+#SBATCH --cpus-per-task=1
+#SBATCH --mem=11G
+#SBATCH --time=00:30:00
+#SBATCH --array=0-47%8
+#SBATCH --output=/scratch/midway3/%u/logs/%x-%A_%a.out
+
+# Step 3: drought x one variable's rank (8 vars x 2 cuts x linear/bins5/bins10 = 48 tasks). Needs units.rds.
+# Submit from the repo root: sbatch 2_analysis/index/slurm/3_het_one_variable.sbatch  (or run 2_analysis/index/slurm/run_all.sh)
+
+set -e
+RSCRIPT="${RSCRIPT:-Rscript}"
+echo "node: $(hostname)  start: $(date)"
+"$RSCRIPT" 2_analysis/index/R/31_het_by_rank.R --set=vars --task=$SLURM_ARRAY_TASK_ID
+echo "end: $(date)"

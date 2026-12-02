@@ -7,8 +7,12 @@
 #' "Country" = Marine's country_group (the EU is one group), as in her --cut=within.
 #========================================================================================#
 
-# Marine's env doesn't find its PROJ database on its own (no EPSG codes without this)
-Sys.setenv(PROJ_DATA = "/project/cil/home_dirs/mdefranciosi/envs/mortality-rainfall-env/share/proj")
+# Run every script from the repo root (Slurm jobs start in the directory they were submitted from)
+if (!file.exists("2_analysis/index/R/_common.R")) stop("run from the repo root, e.g. Rscript 2_analysis/index/R/<script>.R")
+
+# conda R envs don't always find their PROJ database (no EPSG codes without it): point at this env's
+proj <- normalizePath(file.path(R.home(), "..", "..", "share", "proj"), mustWork = FALSE)
+if (dir.exists(proj) && !nzchar(Sys.getenv("PROJ_DATA"))) Sys.setenv(PROJ_DATA = proj)
 
 suppressPackageStartupMessages({
   library(dplyr); library(tidyr); library(readr); library(purrr)
@@ -18,12 +22,14 @@ suppressPackageStartupMessages({
 # ---------------------------------------------------------------------------
 # Paths
 # ---------------------------------------------------------------------------
-REPO <- "/project/cil/home_dirs/tbearpark/rainfall/rainfall-mortality-2026"
-SCRATCH <- "/scratch/midway3/tbearpark/vulnerability_index/drought"
+REPO <- normalizePath(".")
+# Intermediate results (regression output, unit ranks); set VI_SCRATCH to put them elsewhere
+SCRATCH <- Sys.getenv("VI_SCRATCH", file.path("/scratch/midway3", Sys.getenv("USER"), "vulnerability_index/drought"))
+dir.create(SCRATCH, recursive = TRUE, showWarnings = FALSE)
 UNITS_FILE <- file.path(SCRATCH, "units.rds")
 MAP_FILE <- "/project/cil/gcp/estimation/rainfall-mortality/admin_shapefiles/admin_units_simplified.gpkg"
 
-# Figures and tables for the deck (output/slides/drought_vulnerability_index.tex)
+# Figures and tables for the deck (2_analysis/index/drought_vulnerability_index.tex)
 FIG_DIR <- file.path(REPO, "output/figures/drought_vi")
 TAB_DIR <- file.path(FIG_DIR, "tables")
 dir.create(TAB_DIR, recursive = TRUE, showWarnings = FALSE)
@@ -41,7 +47,9 @@ VARS <- tribble(
   "baseline_prcp_cv",   "Erratic",     "Rainfall CV",            "ERA5-Land, 1981-2010",   +1,   "%",
   "cropland_share",     "Farming",     "Cropland share",         "EarthStat, 2000",        +1,   "% of land",
   "rainfed_share_land", "Farming",     "Rainfed cropland",       "SPAM, 2005",             +1,   "% of land",
-  "irrigated_share",    "Unirrigated", "Irrigated share",        "HID, 2000",              -1,   "% of cropland"
+  "irrigated_share",    "Unirrigated", "Irrigated share",        "HID, 2000",              -1,   "% of cropland",
+  # sign is open (like CV): hotter = more evaporative demand in a dry year
+  "tavg_mean",          "Hot",         "Annual mean temperature", "ERA5-Land, sample yrs", +1,   "C"
 ) |>
   mutate(name = paste0(concept, ": ", sub("^(.)", "\\L\\1", label, perl = TRUE)))
 
@@ -53,6 +61,7 @@ show_value <- function(var, x) {
     log_gdppc = exp(x),
     urban_share = x,
     baseline_prcp_mm = x,
+    tavg_mean = x,
     x * 100)
 }
 fmt_value <- function(var, x) {
@@ -60,6 +69,7 @@ fmt_value <- function(var, x) {
   unit <- VARS$unit[VARS$var == var]
   if (var == "log_gdppc") paste0("$", scales::comma(v, accuracy = 100))
   else if (var == "baseline_prcp_mm") paste(scales::comma(v, accuracy = 10), "mm")
+  else if (var == "tavg_mean") paste(scales::number(v, accuracy = 0.1), "C")
   else paste0(scales::number(v, accuracy = if (max(abs(v)) < 10) 0.1 else 1), "%")
 }
 
@@ -115,14 +125,6 @@ theme_deck <- function(base = 11) {
 # ---------------------------------------------------------------------------
 ROBINSON <- "+proj=robin +lon_0=0 +datum=WGS84 +units=m +no_defs"
 
-# Zooms where admin units are small; crs chosen per country
-ZOOMS <- list(
-  BRA = list(title = "Brazil", crs = 5880, filter = \(m) m$iso == "BRA"),
-  MEX = list(title = "Mexico", crs = 6372, filter = \(m) m$iso == "MEX"),
-  USA = list(title = "United States (lower 48)", crs = 5070,
-             filter = \(m) m$iso == "USA" & !substr(m$admin_code, 5, 6) %in% c("02", "15"))
-)
-
 # Admin polygons for the given admin codes. A few shapes in the simplified file
 # are invalid or GEOMETRYCOLLECTIONs (they break drawing): repair, keep polygons only.
 read_map <- function(codes) {
@@ -153,12 +155,17 @@ map_panel <- function(m, fill, title = NULL, crs = ROBINSON, limits = c(0, 1),
     theme(text = element_text(colour = INK), plot.title = element_text(size = 10, hjust = 0.5))
 }
 
-# World map plus the three zooms, legend shared
-map_with_zooms <- function(m, fill, legend = NULL, breaks = waiver(), labels = waiver(), limits = c(0, 1)) {
-  world <- map_panel(m, fill, limits = limits, breaks = breaks, labels = labels, legend = legend)
-  zooms <- map(ZOOMS, \(z) map_panel(m[z$filter(m), ], fill, title = z$title, crs = z$crs,
-                                     limits = limits, breaks = breaks, labels = labels, legend = legend))
-  (world / wrap_plots(zooms, nrow = 1)) + plot_layout(heights = c(1.7, 1), guides = "collect")
+# Same, binned: `fill` is a factor (e.g. quintile 1-5); one colour per level, light -> dark
+map_panel_bins <- function(m, fill, title = NULL, crs = ROBINSON, legend = NULL) {
+  lv <- levels(m[[fill]])
+  cols <- setNames(VULN_RAMP[round(seq(1, length(VULN_RAMP), length.out = length(lv)))], lv)
+  ggplot(m) +
+    geom_sf(aes(fill = .data[[fill]]), colour = NA) +
+    coord_sf(crs = crs, datum = NA, expand = FALSE) +
+    scale_fill_manual(values = cols, na.value = NA_FILL, name = legend, drop = FALSE) +
+    labs(title = title) +
+    theme_void(base_size = 10) +
+    theme(text = element_text(colour = INK), plot.title = element_text(size = 10, hjust = 0.5))
 }
 
 save_png <- function(p, file, w = 10, h = 5.6) {

@@ -11,25 +11,20 @@
 #' Income: log_gdppc = log_gdppc_2000_2010 (Kummu, her default).
 #'
 #' Input:   panel_update/reg_panels/drought_het_panel.rds
-#' Outputs: /scratch/midway3/tbearpark/vulnerability_index/drought/
-#'            units.rds, units.csv          one row per admin_code
-#'            coverage_by_country.csv       share missing by country x variable
+#' Output:  SCRATCH/units.rds, one row per admin_code (coverage by country is printed to the log)
 #'
-#' Run: sbatch 2_analysis/index/00_unit_cross_section.sbatch
+#' Run: sbatch 2_analysis/index/slurm/0_unit_cross_section.sbatch
 #========================================================================================#
 
-suppressPackageStartupMessages({
-  library(dplyr); library(tidyr); library(readr)
-})
+source("2_analysis/index/R/_common.R")
 
 PANEL_FILE <- file.path(
   "/project/cil/gcp/estimation/rainfall-mortality/mortality_data/annual",
   "panel_update/reg_panels/drought_het_panel.rds"
 )
-OUT_DIR <- "/scratch/midway3/tbearpark/vulnerability_index/drought"
-dir.create(OUT_DIR, recursive = TRUE, showWarnings = FALSE)
+OUT_DIR <- SCRATCH
 
-# The 7 index variables (PLAN.md), plus SPAM irrigation as a check on irrigated_share
+# The index variables, plus SPAM irrigation as a check on irrigated_share
 HET_VARS <- c("log_gdppc", "urban_share", "baseline_prcp_mm", "baseline_prcp_cv",
               "cropland_share", "rainfed_share_land", "irrigated_share")
 EXTRA_VARS <- c("irrigated_share_spam")
@@ -94,6 +89,9 @@ units <- rows |>
     last_year = if (in_sample) max(year[full_climate]) else NA,
     n_years = n_distinct(year[full_climate]),
     n_obs = sum(full_climate),
+    # Annual mean temperature (C), averaged over the unit's sample years.
+    # tavg_1 is the year's sum of daily mean temperature, so / days in the year.
+    tavg_mean = mean((tavg_1 / (365 + (year %% 4 == 0 & (year %% 100 != 0 | year %% 400 == 0))))[full_climate & agegroup == first(agegroup)]),
     .groups = "drop"
   )
 stopifnot(!anyDuplicated(units$admin_code))
@@ -104,18 +102,17 @@ message("\nunits: ", nrow(units), " (", sum(units$in_sample), " in the reg sampl
 message("reg sample obs (unit x year x age): ", format(sum(units$n_obs), big.mark = ","))
 
 saveRDS(units, file.path(OUT_DIR, "units.rds"))
-write_csv(units, file.path(OUT_DIR, "units.csv"))
 message("wrote ", file.path(OUT_DIR, "units.rds"))
 
 # ---------------------------------------------------------------------------
 # 4. Coverage (reg-sample units): units per country, share missing by variable
 # ---------------------------------------------------------------------------
 s <- filter(units, in_sample)
-VARS <- c(HET_VARS, EXTRA_VARS)
+CHECK_VARS <- c(HET_VARS, "tavg_mean", EXTRA_VARS)
 
 message("\nshare of reg-sample units missing each variable:")
 s |>
-  summarise(across(all_of(VARS), \(x) mean(is.na(x)))) |>
+  summarise(across(all_of(CHECK_VARS), \(x) mean(is.na(x)))) |>
   pivot_longer(everything(), names_to = "var", values_to = "share_missing") |>
   mutate(share_missing = round(share_missing, 3)) |>
   print(n = Inf)
@@ -126,10 +123,9 @@ cov <- s |>
   group_by(iso, country_group) |>
   summarise(units = n(), years = paste0(min(first_year), "-", max(last_year)),
             all_7 = sum(complete.cases(pick(all_of(HET_VARS)))),
-            across(all_of(VARS), \(x) round(mean(is.na(x)), 2)),
+            across(all_of(CHECK_VARS), \(x) round(mean(is.na(x)), 2)),
             .groups = "drop") |>
   arrange(desc(units))
-write_csv(cov, file.path(OUT_DIR, "coverage_by_country.csv"))
 
 message("\nunits per country and share missing (only vars with any missing shown):")
 print(select(cov, iso, country_group, units, years, all_7, where(\(x) is.numeric(x) && any(x > 0))),

@@ -2,26 +2,26 @@
 #' Step 1a-b: the drought index variables - maps and correlations
 #'
 #' Units: the drought reg sample (units.rds, in_sample). Maps use every unit with
-#' the variable; correlations use units with all 7 (complete cases).
+#' the variable; correlations use units with all 8 (complete cases).
 #' Every variable is oriented (higher rank = more vulnerable, see VARS$dir).
 #'
 #' Outputs (output/figures/drought_vi/):
-#'   map_<var>.png                    world + Brazil, Mexico, US zooms, by percentile
-#'   cor_heatmap.pdf                  Spearman, all units | within country, countries weighted equally
+#'   map_variables.png                every variable's rank on one faceted world map
+#'   cor_heatmap_all.pdf, cor_heatmap_within.pdf   Spearman (upper triangle), all units | within
+#'                                    country; countries weighted equally
 #'   cor_pairs.png                    scatter of ranks, the 4 most related pairs
-#'   between_share.pdf                share of each variable's variance between countries
+#'   between_share.pdf                share of each variable's variance between countries (EU = 1)
 #'   rainfed_vs_cropland_irr.png      does irrigated_share double-count rainfed_share_land?
 #'   tables/tab_variables.tex         concept, variable, source, direction, p10/p50/p90
-#'   tables/tab_cor_*.tex, tab_between_share.tex
 #'
-#' Run: sbatch 2_analysis/index/01_step1.sbatch
+#' Run: sbatch 2_analysis/index/slurm/1_variables_and_indices.sbatch
 #========================================================================================#
 
-source("/project/cil/home_dirs/tbearpark/rainfall/rainfall-mortality-2026/2_analysis/index/_common.R")
+source("2_analysis/index/R/_common.R")
 
 units <- readRDS(UNITS_FILE) |> filter(in_sample)
 cc <- units |> filter(if_all(all_of(VARS$var), \(x) !is.na(x)))
-message("reg-sample units: ", nrow(units), "; with all 7 vars: ", nrow(cc))
+message("reg-sample units: ", nrow(units), "; with all 8 vars: ", nrow(cc))
 
 # ---------------------------------------------------------------------------
 # Variable table
@@ -29,14 +29,14 @@ message("reg-sample units: ", nrow(units), "; with all 7 vars: ", nrow(cc))
 var_tab <- VARS |>
   rowwise() |>
   mutate(
-    Direction = if (dir > 0) "higher = more vulnerable" else "lower = more vulnerable",
+    `Vulnerable if` = if (dir > 0) "higher" else "lower",
     p10 = fmt_value(var, quantile(units[[var]], 0.1, na.rm = TRUE)),
     p50 = fmt_value(var, quantile(units[[var]], 0.5, na.rm = TRUE)),
     p90 = fmt_value(var, quantile(units[[var]], 0.9, na.rm = TRUE)),
     Missing = sum(is.na(units[[var]]))
   ) |>
   ungroup() |>
-  select(Concept = concept, Variable = label, Source = source, Direction, p10, p50, p90, Missing)
+  select(Concept = concept, Variable = label, Source = source, `Vulnerable if`, p10, p50, p90, Missing)
 write_tex(var_tab, "tab_variables.tex")
 print(var_tab, width = Inf)
 
@@ -46,16 +46,18 @@ print(var_tab, width = Inf)
 m <- read_map(units$admin_code) |>
   left_join(units |> select(admin_code, all_of(VARS$var)), by = "admin_code")
 
-# Legend at oriented percentiles 10, 50, 90, labelled with the raw value there
-for (k in seq_len(nrow(VARS))) {
+# All 8 on one figure, global map only, one shared colour scale (signed rank).
+# Each panel title gives the raw value at the least (p10) and most (p90) vulnerable end.
+panels <- map(seq_len(nrow(VARS)), \(k) {
   v <- VARS[k, ]
   m$fill <- pct_rank(v$dir * m[[v$var]])
-  br <- c(0.1, 0.5, 0.9)
-  raw_q <- quantile(m[[v$var]], if (v$dir > 0) br else 1 - br, na.rm = TRUE)
-  p <- map_with_zooms(m, "fill", breaks = br, labels = fmt_value(v$var, raw_q),
-                      legend = paste0(v$label, "\n(darker = more\nvulnerable)\n"))
-  save_png(p, paste0("map_", v$var, ".png"))
-}
+  raw_q <- quantile(m[[v$var]], if (v$dir > 0) c(0.1, 0.9) else c(0.9, 0.1), na.rm = TRUE)
+  map_panel(m, "fill", title = paste0(v$name, "\n", fmt_value(v$var, raw_q[1]), " -> ", fmt_value(v$var, raw_q[2])),
+            breaks = c(0.1, 0.5, 0.9), labels = c("p10", "p50", "p90"),
+            legend = "rank\n(darker = more\nvulnerable)")
+})
+p <- wrap_plots(panels, ncol = 4) + plot_layout(guides = "collect")
+save_png(p, "map_variables.png", w = 12, h = 5.4)
 
 # ---------------------------------------------------------------------------
 # 1b. Correlations (oriented ranks), countries weighted equally
@@ -76,29 +78,33 @@ cor_long <- function(C, cut) {
   as.data.frame(as.table(C)) |>
     setNames(c("a", "b", "rho")) |>
     mutate(i = match(a, VARS$name), j = match(b, VARS$name), cut = cut) |>
-    filter(i > j)
+    filter(i >= j) |>  # upper triangle incl. the diagonal (Tom): no repeats, every variable gets a row
+    mutate(rho = ifelse(i == j, NA, rho))
 }
 cl <- bind_rows(cor_long(C_all, "Across all units"), cor_long(C_within, "Within country")) |>
   mutate(a = factor(a, VARS$name), b = factor(b, rev(VARS$name)), cut = factor(cut, c("Across all units", "Within country")))
 
 p <- ggplot(cl, aes(a, b, fill = rho)) +
   geom_tile(colour = "white", linewidth = 1) +
-  geom_text(aes(label = sprintf("%.2f", rho), colour = abs(rho) > 0.55), size = 3.2, show.legend = FALSE) +
+  geom_text(aes(label = ifelse(is.na(rho), "", sprintf("%.2f", rho)), colour = !is.na(rho) & abs(rho) > 0.55),
+            size = 3.2, show.legend = FALSE) +
   scale_colour_manual(values = c(`FALSE` = INK, `TRUE` = "white")) +
-  scale_fill_gradientn(colours = COR_RAMP, limits = c(-1, 1), name = "Spearman") +
+  scale_fill_gradientn(colours = COR_RAMP, limits = c(-1, 1), name = "Spearman", na.value = "grey92") +
   facet_wrap(~cut) +
   labs(x = NULL, y = NULL) +
   theme_deck(10) +
   theme(axis.text.x = element_text(angle = 40, hjust = 1), panel.grid = element_blank())
-save_pdf(p, "cor_heatmap.pdf", w = 10, h = 5)
+# One file per cut (main slides: all units; appendix: within country)
+for (k in levels(cl$cut)) {
+  save_pdf(p %+% filter(cl, cut == k) + facet_null() + labs(title = k),
+           paste0("cor_heatmap_", ifelse(grepl("^Within", k), "within", "all"), ".pdf"), w = 7, h = 5)
+}
 
-write_tex(as_tibble(C_all, rownames = " "), "tab_cor_all.tex")
-write_tex(as_tibble(C_within, rownames = " "), "tab_cor_within.tex")
 message("\nSpearman, all units:"); print(round(C_all, 2))
 message("\nSpearman, within country:"); print(round(C_within, 2))
 
 # The 4 most related pairs (all units), scatter of oriented ranks
-top_pairs <- cor_long(C_all, "all") |> arrange(desc(abs(rho))) |> slice_head(n = 4)
+top_pairs <- cor_long(C_all, "all") |> filter(i > j) |> arrange(desc(abs(rho))) |> slice_head(n = 4)
 pair_data <- pmap(top_pairs, \(a, b, rho, i, j, ...) {
   tibble(x = R_all[[VARS$var[j]]], y = R_all[[VARS$var[i]]],
          pair = sprintf("y: %s\nx: %s\nrho = %.2f", VARS$name[i], VARS$name[j], rho))
@@ -118,30 +124,22 @@ p <- ggplot(pair_data, aes(x, y)) +
 save_png(p, "cor_pairs.png", w = 11, h = 3.9)
 
 # Share of each variable's variance (its rank over all units) that is between countries:
-# R2 of the rank on country dummies, by country group (EU one group) and by iso
+# R2 of the rank on country-group dummies (EU one group)
 between <- map(VARS$var, \(v) {
-  r <- R_all[[v]]
-  tibble(var = v,
-         `Country group (EU = 1)` = summary(lm(r ~ factor(cc$country_group)))$r.squared,
-         `Country (iso)` = summary(lm(r ~ factor(cc$iso)))$r.squared)
+  tibble(var = v, share = summary(lm(R_all[[v]] ~ factor(cc$country_group)))$r.squared)
 }) |> bind_rows() |>
   left_join(select(VARS, var, name), by = "var")
-write_tex(select(between, Variable = name, `Country group (EU = 1)`, `Country (iso)`), "tab_between_share.tex")
 print(between)
 
 p <- between |>
-  pivot_longer(c(`Country group (EU = 1)`, `Country (iso)`), names_to = "by", values_to = "share") |>
-  mutate(name = factor(name, rev(VARS$name)),
-         by = factor(by, c("Country group (EU = 1)", "Country (iso)"))) |>
-  ggplot(aes(share, name, fill = by)) +
-  geom_col(position = position_dodge(width = 0.75), width = 0.7) +
-  geom_text(aes(label = scales::percent(share, 1)), position = position_dodge(width = 0.75),
-            hjust = -0.15, size = 3, colour = INK) +
-  scale_fill_manual(values = c(`Country group (EU = 1)` = BLUE, `Country (iso)` = "#9DBFF7"), name = NULL) +
+  mutate(name = factor(name, rev(VARS$name))) |>
+  ggplot(aes(share, name)) +
+  geom_col(width = 0.7, fill = BLUE) +
+  geom_text(aes(label = scales::percent(share, 1)), hjust = -0.15, size = 3, colour = INK) +
   scale_x_continuous(labels = scales::label_percent(), limits = c(0, 1.05), breaks = c(0, .25, .5, .75, 1)) +
-  labs(x = "share of the variance of the rank that is between countries", y = NULL) +
+  labs(x = "share of the variance of the rank that is between countries (EU = one country)", y = NULL) +
   theme_deck(10) +
-  theme(legend.position = "top", panel.grid.major.y = element_blank())
+  theme(panel.grid.major.y = element_blank())
 save_pdf(p, "between_share.pdf", w = 8, h = 4.5)
 
 # ---------------------------------------------------------------------------
