@@ -54,7 +54,7 @@ VARS <- rbindlist(list(
   list("gdppc", "Income (GDP pc, US$)", "Both", TRUE, 1, FALSE),
   list("urban_share", "Urban share (%)", "Both", FALSE, 1, TRUE),
   list("baseline_prcp_mm", "Annual rainfall (mm)", "Both", TRUE, 1, FALSE),
-  list("rarity_max_mm", "Typical wettest day (mm)", "Extreme precipitation", TRUE, 1, FALSE),
+  list("wettest_day_mm", "Typical wettest day (mm)", "Extreme precipitation", TRUE, 1, FALSE),
   list("pop_density", "Density (people/km²)", "Extreme precipitation", TRUE, 1, FALSE),
   list("built_share_pop", "Building cover (%)", "Extreme precipitation", FALSE, 1, FALSE),
   list("share_pop_elev_lt_10m", "Population below 10 m (%)", "Extreme precipitation", FALSE, 100, TRUE),
@@ -79,7 +79,7 @@ load_units <- function() {
   # carries them
   p <- as.data.table(readRDS(PRECIP_HET))[, .SD[1], by = admin_code,
     .SDcols = c("iso", "log_gdppc", "urban_share", "pop_density", "built_share_pop",
-                "share_pop_elev_lt_10m", "hand_pop_lt_5m", "baseline_prcp_mm", "baseline_prcp_cv", "rarity_max_mm")]
+                "share_pop_elev_lt_10m", "hand_pop_lt_5m", "baseline_prcp_mm", "baseline_prcp_cv", "wettest_day_mm")]
   d <- as.data.table(readRDS(DROUGHT_HET))[, .SD[1], by = admin_code, .SDcols = c("cropland_share", "irrigated_share", "rainfed_share_land")]
   u <- merge(p, d, by = "admin_code", all.x = TRUE)
   # Income back from logs to dollars
