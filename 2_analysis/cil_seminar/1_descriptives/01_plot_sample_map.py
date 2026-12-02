@@ -5,7 +5,8 @@
 
 Map of the mortality sample and its years, for the seminar slides.
 Countries are coloured by group:
- - the Carleton et al. sample in blue
+ - the Carleton et al. sample in blue (China only its surveillance counties,
+   about 5% of the country, the rest in grey)
  - India in a lighter blue (no age groups)
  - the countries added since in orange
  - Egypt and Mauritius, cleaned but not yet in the estimates, in hatched orange
@@ -178,15 +179,16 @@ def admin_units():
     """Admin unit boundaries of every country in the panel, simplified, in lon/lat."""
     # Every panel admin unit, already stacked and simplified in one file, the
     # same maps used to aggregate the climate data (1_data/admin_shapefiles)
-    parts = [gpd.read_file(ADMIN_UNITS)[["geometry"]]]
+    parts = [gpd.read_file(ADMIN_UNITS)[["iso", "geometry"]]]
 
     # Egypt and Mauritius: admin units from their own maps
-    for _, (_, shp) in EXTRA.items():
+    for iso, (_, shp) in EXTRA.items():
         g = gpd.read_file(shp)
-        parts.append((g.set_crs(4326) if g.crs is None else g.to_crs(4326))[["geometry"]])
+        g = (g.set_crs(4326) if g.crs is None else g.to_crs(4326))[["geometry"]]
+        parts.append(g.assign(iso=iso))
 
     # All countries together, cut at 58S and 84N like the world map
-    a = gpd.GeoDataFrame(pd.concat(parts, ignore_index=True), geometry="geometry", crs=4326)
+    a = gpd.GeoDataFrame(pd.concat(parts, ignore_index=True), geometry="geometry", crs=4326)[["iso", "geometry"]]
     return a.clip(box(-180, -58, 180, 84))
 
 
@@ -202,6 +204,9 @@ def draw_map(world_ll, units_ll):
 
     # Countries in their group colour, admin unit borders as thin white lines
     world.plot(ax=ax, color=world.color, edgecolor="white", linewidth=0.3)
+    # China: only its surveillance counties are in the panel, so only they are
+    # coloured (the rest of the country stays grey)
+    units[units.iso == "CHN"].plot(ax=ax, color=CARLETON_COL, linewidth=0)
     # Egypt and Mauritius: cleaned but not yet in the estimates, hatched
     world[world.iso3.isin(EXTRA)].plot(ax=ax, facecolor="none", edgecolor="white", hatch="//////", linewidth=0)
     # The unit borders as an image layer, which keeps the PDF small
@@ -230,7 +235,7 @@ def draw_map(world_ll, units_ll):
     # Patagonia
     ax.legend(handles=[Patch(color=CARLETON_COL), Patch(color=INDIA_COL), Patch(color=NEW_COL),
                        Patch(facecolor=NEW_COL, hatch="//////", edgecolor="white"), Patch(color=PENDING_COL)],
-              labels=["Carleton et al. sample", "India (Carleton et al. sample, no age groups)", "New countries",
+              labels=["Carleton et al. sample\n(China: surveillance counties)", "India (Carleton et al. sample, no age groups)", "New countries",
                       "New countries, not yet in the estimates:\nEgypt, Mauritius",
                       "data pending:\nSouth Africa, Morocco, Niger, Rwanda"],
               handlelength=2.2, handletextpad=0.8,
@@ -303,6 +308,8 @@ def main():
     # rest grey
     world["color"] = [colour(r) if r in set(y.row) else NO_DATA_COL for r in world.row]
     world.loc[world.iso3.isin(PENDING), "color"] = PENDING_COL
+    # China grey as a country, its panel counties are drawn on top
+    world.loc[world.iso3 == "CHN", "color"] = NO_DATA_COL
 
     # The two figures for the slides
     draw_map(world.clip(box(-180, -58, 180, 84)), admin_units())

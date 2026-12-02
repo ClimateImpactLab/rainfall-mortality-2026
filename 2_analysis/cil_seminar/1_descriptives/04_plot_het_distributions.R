@@ -135,10 +135,6 @@ hist_panel <- function(v, first = FALSE) {
   x <- x[!is.na(x)]
   at_zero <- mean(x == 0)
   if (v$log) x <- x[x > 0]
-  # Rainfed area: a few small admin units (smaller than a SPAM cell) get more
-  # harvested area than land, so shares above 100% are not drawn but counted on the panel
-  over <- if (v$var == "rainfed_share_land") sum(x > 100) else 0
-  if (over > 0) x <- x[x <= 100]
   p <- ggplot(data.table(x = x), aes(x = x))
   if (v$zero_mass) {
     # 40 bars from 0, the first split into units at 0 (dark) and just above 0
@@ -159,8 +155,6 @@ hist_panel <- function(v, first = FALSE) {
   } else {
     p <- p + geom_histogram(bins = 40, fill = BAR_COL, colour = "white", linewidth = 0.15)
   }
-  if (over > 0) p <- p + annotate("text", x = Inf, y = Inf, hjust = 1.05, vjust = 1.5, size = 3.4, colour = "grey30",
-                                   label = sprintf("%d admin units above 100%%\nnot shown", over))
   p <- p +
     # Units on a second line, so titles do not run into each other
     labs(title = sub(" (", "\n(", v$label, fixed = TRUE), x = NULL, y = NULL) +
