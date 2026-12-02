@@ -102,7 +102,7 @@ for band in bands_todo:
     snowchange_full = xr.concat([zero_slice, snowchange], dim="valid_time")
     snowchange_full = snowchange_full.assign_coords(valid_time=ds_swe.valid_time)
 
-    rainfall = ds_tp["tp_total"] - snowchange_full
+    rainfall = ds_tp["tp_total"] - snowchange_full * (snowchange_full > 0)
     melt = -snowchange_full * (snowchange_full < 0)
 
     # ERA5-LAND ocean cells are consistently NaN; derive mask from first time step
