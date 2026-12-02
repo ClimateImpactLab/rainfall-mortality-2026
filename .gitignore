@@ -70,6 +70,10 @@ output/tables/wind_tc_validation/
 output/data/drought/
 output/data/precip-monthly/
 
+# Drought vulnerability index figures and tables, rebuilt by 2_analysis/index/
+# and copied to the Mac with rsync for the deck (not through GitHub)
+output/figures/drought_vi/
+
 # Flow results
 output/data/flows/
 
