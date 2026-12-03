@@ -256,16 +256,17 @@ int main(int argc, const char* argv[])
 					     "tp_total",
 					     "tmin",
 					     "tmax",
-					     1950, 1,
+					     1963, 11, //1950, 1,
 					     2025, 12,
 					     net);
 
       MonthlyHydroNetCDFOutput output(net,
 				      (datadir / "era5_lsm.nc").c_str(),
 				      "/project/cil/gcp/climate/ERA5-LAND-GLOBAL/processed/daily",
-				      1950, 1);
+				      1963, 11);
+				      //1950, 1);
 
-      HydroRunner runner(net, forcing, forcing.days(), 24);
+      HydroRunner runner(net, forcing, forcing.days(), 4);
       runner.run(output);
 
       // writeRiverRunoffNetCDF(1, (datadir / "era5_lsm.nc").c_str(), "lsm",

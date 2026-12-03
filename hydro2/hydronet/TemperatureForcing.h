@@ -350,7 +350,7 @@ private:
     count[0] = 1;
     count[1] = nlat;
     count[2] = nlon;
-
+    
     selected->precipVar.getVar(start, count, precipDay.data());
     selected->tminVar.getVar(start, count, tminDay.data());
     selected->tmaxVar.getVar(start, count, tmaxDay.data());
@@ -366,6 +366,10 @@ private:
     // If callers request days out of chronological order, recompute this
     // node's snow state from the beginning. Normal simulations will request
     // days monotonically, so this branch is normally never used.
+    if (state.cachedDay == static_cast<int>(targetDay))
+      return;
+
+    // This is now a genuine request for an earlier, non-cached day
     if (targetDay < state.stateDay) {
       state.stateDay = 0;
       state.sweMM = 0.0;
