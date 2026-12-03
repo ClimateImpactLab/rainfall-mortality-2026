@@ -66,6 +66,10 @@ get_arg <- function(name, default) {
 #  - trend = no | unit
 #      unit adds a linear trend for each admin unit x age (for the results whose
 #      placebo is significant)
+#  - placebo = yes | no
+#      no: drought and precip at t+1 left out of the reg, on the same rows
+#  - fe = saturated | main
+#      main drops ADM1 x year x age
 
 SPEC <- get_arg("spec", "linear")
 SEASON_N <- as.integer(get_arg("season_n", "3"))
@@ -73,11 +77,14 @@ NORMAL <- get_arg("normal", "rolling")
 PRECIP <- get_arg("precip", "yes") == "yes"
 CHECK <- get_arg("check", "none")
 TREND <- get_arg("trend", "no")
+PLACEBO <- get_arg("placebo", "yes")
+FE_SET <- get_arg("fe", "saturated")
+stopifnot(PLACEBO %in% c("yes", "no"), FE_SET %in% c("saturated", "main"))
 
 # Run name, for the output file, for ex abs_rolling or linear_rolling_income
 RUN <- paste0(SPEC, if (SPEC == "season" && SEASON_N != 3) paste0("_n", SEASON_N), "_", NORMAL,
               if (!PRECIP) "_noprecip", if (CHECK != "none") paste0("_", CHECK),
-              if (TREND == "unit") "_unittrend")
+              if (TREND == "unit") "_unittrend", if (FE_SET == "main") "_mainfe", if (PLACEBO == "no") "_noplacebo")
 
 # fixest on 1 thread, jobs on more threads got stuck on Midway
 setFixest_nthreads(1)
@@ -114,10 +121,11 @@ if (SPEC != "linear") {
 WHEN <- c(t = "", `t-1` = "_lag1", `t+1` = "_lead1")
 POLY <- paste0(rep(paste0("prcp_poly_", 1:3), each = 3), WHEN)
 
-# FE: admin unit x age, country x year x age, ADM1 x year x age
+# FE: admin unit x age, country x year x age, ADM1 x year x age (--fe=main:
+# without ADM1 x year x age)
 # With --trend=unit each admin unit x age also gets its own linear trend, so a
 # place whose death rate drifts at its own pace doesn't look like a drought effect
-FE <- paste("admin_code^agegroup + iso^year^agegroup + fe_adm1^year^agegroup",
+FE <- paste("admin_code^agegroup + iso^year^agegroup", if (FE_SET == "saturated") "+ fe_adm1^year^agegroup",
             if (TREND == "unit") "+ admin_code^agegroup[year]")
 
 # Groups of months, cold to hot (none for linear)
@@ -224,8 +232,14 @@ message(RUN, ": ", nrow(panel), " rows, ", n_distinct(panel$admin_code), " admin
 # Regression
 # ----------------
 
+# --placebo=no: same rows, but drought and precip at t+1 leave the reg
+if (PLACEBO == "no") {
+  WHEN <- WHEN[c("t", "t-1")]
+  POLY <- paste0(rep(paste0("prcp_poly_", 1:3), each = length(WHEN)), WHEN)
+}
+
 # Drought terms: dry_sum and dxt (linear), or D summed by group of months
-drought <- if (SPEC == "linear") c(paste0("dry_sum", WHEN), paste0("dxt", WHEN)) else paste0("dry_", rep(GROUPS, each = 3), WHEN)
+drought <- if (SPEC == "linear") c(paste0("dry_sum", WHEN), paste0("dxt", WHEN)) else paste0("dry_", rep(GROUPS, each = length(WHEN)), WHEN)
 
 # Climate control: linear with the rolling normal also has the year's average normal, since it moves over time
 # abs and bins have the number of the year's months in each group instead (mid or bin 5 left out)
