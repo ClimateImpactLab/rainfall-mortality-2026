@@ -153,7 +153,9 @@ panel/
 ├── 05_combine_admin_precip_exposure.sbatch
 ├── 06_merge_old_mortality_panel.sbatch
 ├── 08_daily_rain_event_wind_by_country.sbatch
-└── 09_combine_daily_rain_event_wind.sbatch
+├── 09_combine_daily_rain_event_wind.sbatch
+├── 10_daily_rain_extremes_by_country.sbatch
+└── 11_combine_daily_rain_extremes.sbatch
 ```
 
 These are not needed for the main precipitation/temperature aggregation. They
@@ -162,6 +164,12 @@ build panel-ready files and rain-event wind checks.
 [panel/01_panel_ready_climate.sbatch](panel/01_panel_ready_climate.sbatch)
 exports old-panel ids, links ERA5-Land annual climate to those ids, and writes
 the old-panel climate file.
+
+[panel/10_daily_rain_extremes_by_country.sbatch](panel/10_daily_rain_extremes_by_country.sbatch)
+and [panel/11_combine_daily_rain_extremes.sbatch](panel/11_combine_daily_rain_extremes.sbatch)
+build the locally extreme rain days (`panel/07_daily_rain_extremes.R`): one array task per
+country folder, then the combine and the check against the panel. See
+[panel/README.md](../panel/README.md).
 
 ## Logs
 

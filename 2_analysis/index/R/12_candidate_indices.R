@@ -1,21 +1,21 @@
 #========================================================================================#
-#' Step 1c: candidate drought vulnerability indices
+#' Step 1c: candidate vulnerability indices for the hazard (VI_HAZARD)
 #'
 #' Units: reg-sample units with all 8 variables. Every scheme is built on the
 #' oriented percentile ranks (higher = more vulnerable), once with ranks over all
 #' units ("all") and once with ranks inside each country group ("within").
 #' Continuous indices are turned back into percentile ranks (same cut) at the end.
 #'
-#'   equal         mean of the 8 ranks
-#'   pca           PC1 of the 8 ranks (countries weighted equally)
-#'   additive      concept scores (farming = PC1 of cropland, rainfed; the other
-#'                 concepts are one variable each) -> rank -> mean
+#'   equal         mean of the variable ranks
+#'   pca           PC1 of the variable ranks (countries weighted equally)
+#'   additive      concept scores (a concept with several variables = PC1 of their ranks;
+#'                 the others are one variable each) -> rank -> mean
 #'   bundle        same, geometric mean (CES rho = 0)
 #'   weakest       same, minimum (rho = -Inf)
-#'   flags         number of the 7 concepts in their top tercile (0-7)
+#'   flags         number of concepts in their top tercile (0-K)
 #'
 #' Outputs:
-#'   output/figures/drought_vi/
+#'   output/figures/<hazard>_vi/
 #'     scheme_cor_all.pdf, scheme_cor_within.pdf   Spearman between schemes, by cut
 #'     top_quintile_by_country.pdf          share of each country's units in the top quintile (all-units cut)
 #'     map_indices_within.png, map_indices_within_q5.png   the indices, ranks within country (appendix)
@@ -28,7 +28,9 @@ source("2_analysis/index/R/_common.R")
 
 SCHEMES <- c(equal = "Equal average", pca = "PCA, one level", additive = "Concepts: additive",
              bundle = "Concepts: bundle (geo. mean)", weakest = "Concepts: weakest link (min)",
-             flags = "Count of flags (0-7)")
+             flags = paste0("Count of flags (0-", length(CONCEPTS), ")"))
+# flags: a unit counts as flagged overall with at least half the concepts in their top tercile
+FLAG_MIN <- ceiling(length(CONCEPTS) / 2)
 
 units <- readRDS(UNITS_FILE) |>
   filter(in_sample, if_all(all_of(VARS$var), \(x) !is.na(x)))
@@ -50,12 +52,9 @@ build <- function(cut) {
   equal <- rowMeans(R)
   pca <- pc1(R, w)
 
-  # Within concept: farming has two variables -> PC1, the rest one each
-  farm <- pc1(R[c("cropland_share", "rainfed_share_land")], w)
-  C <- map(set_names(CONCEPTS), \(k) {
-    vs <- VARS$var[VARS$concept == k]
-    if (length(vs) == 1) R[[vs]] else rank_by(farm$score, cut)
-  }) |> as_tibble()
+  # Within concept: one variable -> its rank; several (e.g. drought's farming) -> PC1, re-ranked
+  cs <- concept_scores(R, VARS, w, \(x) rank_by(x, cut))
+  C <- cs$C
 
   idx <- tibble(
     equal = rank_by(equal, cut),
@@ -75,7 +74,7 @@ build <- function(cut) {
     ) |> mutate(cut = cut),
     loadings = tibble(var = names(pca$loadings), loading = pca$loadings, cut = cut),
     var_share = pca$var_share,
-    farm_loadings = farm$loadings, farm_var_share = farm$var_share
+    concept_pcs = cs$pcs
   )
 }
 
@@ -93,10 +92,11 @@ load_tab <- bind_rows(map(res, "loadings")) |>
                    all = res$all$var_share, within = res$within$var_share)) |>
   rename(`All units` = all, `Within country` = within)
 write_tex(load_tab, "tab_pca_loadings.tex")
-message("\nPC1 of the 8 ranks:"); print(load_tab)
-for (k in names(res)) {
-  message(sprintf("farming PC1 (%s): loadings %s, var share %.2f", k,
-                  paste(sprintf("%.2f", res[[k]]$farm_loadings), collapse = ", "), res[[k]]$farm_var_share))
+message("\nPC1 of the ", nrow(VARS), " ranks:"); print(load_tab)
+for (k in names(res)) for (cn in names(res[[k]]$concept_pcs)) {
+  pc <- res[[k]]$concept_pcs[[cn]]
+  message(sprintf("%s PC1 (%s): loadings %s, var share %.2f", cn, k,
+                  paste(sprintf("%.2f", pc$loadings), collapse = ", "), pc$var_share))
 }
 
 # ---------------------------------------------------------------------------
@@ -135,16 +135,16 @@ for (k in unique(sl$cut)) {
 
 # ---------------------------------------------------------------------------
 # Top quintile by country (all-units cut): share of each country's units in it
-# (flags: 4 or more of 7)
+# (flags: at least FLAG_MIN of the K concepts)
 # ---------------------------------------------------------------------------
 tq <- indices |>
   filter(cut == "all") |>
-  mutate(across(all_of(setdiff(names(SCHEMES), "flags")), \(x) x > 0.8), flags = flags >= 4) |>
+  mutate(across(all_of(setdiff(names(SCHEMES), "flags")), \(x) x > 0.8), flags = flags >= FLAG_MIN) |>
   group_by(country_group) |>
   summarise(units = n(), across(all_of(names(SCHEMES)), mean), .groups = "drop") |>
   arrange(desc(equal))
 SHORT <- c(equal = "Equal\naverage", pca = "PCA,\none level", additive = "Concepts:\nadditive",
-           bundle = "Concepts:\nbundle", weakest = "Concepts:\nweakest", flags = "Flags\n(4+ of 7)")
+           bundle = "Concepts:\nbundle", weakest = "Concepts:\nweakest", flags = paste0("Flags\n(", FLAG_MIN, "+ of ", length(CONCEPTS), ")"))
 tq_long <- tq |>
   pivot_longer(all_of(names(SCHEMES)), names_to = "scheme", values_to = "share") |>
   mutate(scheme = factor(SHORT[scheme], SHORT),
@@ -168,7 +168,7 @@ for (k in "within") {
   mk <- left_join(m, filter(indices, cut == k), by = "admin_code")
   panels <- imap(SCHEMES, \(title, s) {
     if (s == "flags") {
-      map_panel(mk, s, title = title, limits = c(0, 7), breaks = c(0, 3, 7), legend = "flags")
+      map_panel(mk, s, title = title, limits = c(0, length(CONCEPTS)), breaks = c(0, floor(length(CONCEPTS) / 2), length(CONCEPTS)), legend = "flags")
     } else {
       map_panel(mk, s, title = title, breaks = c(0.1, 0.5, 0.9), labels = c("p10", "p50", "p90"),
                 legend = "index rank\n(darker = more\nvulnerable)")
@@ -179,10 +179,11 @@ for (k in "within") {
                     theme = theme(plot.title = element_text(colour = INK, size = 12)))
   save_png(p, paste0("map_indices_", k, ".png"), w = 12, h = 5.4)
 
-  # Same, in 5 bins: quintiles of the index rank (flags: 0, 1, 2, 3, 4+)
+  # Same, in 5 bins: quintiles of the index rank (flags: 0, 1, ..., FLAG_MIN+)
   Q_LAB <- c("Q1 (least)", "Q2", "Q3", "Q4", "Q5 (most)")
   for (s in setdiff(names(SCHEMES), "flags")) mk[[paste0(s, "_q")]] <- factor(Q_LAB[pmin(ceiling(mk[[s]] * 5), 5)], Q_LAB)
-  mk$flags_q <- factor(c("0", "1", "2", "3", "4+")[pmin(mk$flags, 4) + 1], c("0", "1", "2", "3", "4+"))
+  FL <- c(as.character(seq_len(FLAG_MIN) - 1), paste0(FLAG_MIN, "+"))
+  mk$flags_q <- factor(FL[pmin(mk$flags, FLAG_MIN) + 1], FL)
   panels <- imap(SCHEMES, \(title, s) {
     map_panel_bins(mk, paste0(s, "_q"), title = title,
                    legend = if (s == "flags") "flags" else "index quintile\n(darker = more\nvulnerable)")

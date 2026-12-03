@@ -2,7 +2,7 @@
 #' Section 0 (limitations): each country's sample years vs the years the (fixed-in-time)
 #' heterogeneity variables describe.
 #'
-#'   sample_periods.pdf          one bar per country: years in the drought reg sample
+#'   sample_periods.pdf          one bar per country: years in the reg sample
 #'                               (darker = more unit-years), with the variables' reference years shaded
 #'   tables/tab_sample_periods.tex  share of unit-years before 2000, 2000-2010, after 2010
 #'
@@ -10,12 +10,8 @@
 #========================================================================================#
 
 source("2_analysis/index/R/_common.R")
-PANEL_FILE <- file.path("/project/cil/gcp/estimation/rainfall-mortality/mortality_data/annual",
-                        "panel_update/reg_panels/drought_het_panel.rds")
-WHEN <- c("", "_lag1")
-uy <- readRDS(PANEL_FILE) |>
-  filter(if_all(all_of(c(paste0("spi12_dry", WHEN), as.vector(outer(paste0("prcp_poly_", 1:3), WHEN, paste0)),
-                         "tavg_1", "tavg_2")), \(x) !is.na(x))) |>
+# The main regression sample (treatment and lagged controls at t, t-1; temperature)
+uy <- load_panel(LAGS) |>
   distinct(iso, country_group, admin_code, year)
 
 by_cy <- count(uy, iso, year, name = "units")

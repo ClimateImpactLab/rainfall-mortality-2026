@@ -20,8 +20,12 @@ echo "node: $(hostname)  start: $(date)"
 "$RSCRIPT" 2_analysis/index/R/44_fit_figures.R
 "$RSCRIPT" 2_analysis/index/R/52_model0_figures.R
 "$RSCRIPT" 2_analysis/index/R/54_cv_concepts_figures.R
-"$RSCRIPT" 2_analysis/index/R/56_weights_figures.R
-"$RSCRIPT" 2_analysis/index/R/58_lasso_figures.R
-"$RSCRIPT" 2_analysis/index/R/59_lasso_visuals.R
+# weights and LASSO: only for a one-column treatment (SCALAR=1)
+eval "$("$RSCRIPT" 2_analysis/index/R/task_counts.R)"
+if [ "$SCALAR" = 1 ]; then
+  "$RSCRIPT" 2_analysis/index/R/56_weights_figures.R
+  "$RSCRIPT" 2_analysis/index/R/58_lasso_figures.R
+  "$RSCRIPT" 2_analysis/index/R/59_lasso_visuals.R
+fi
 "$RSCRIPT" 2_analysis/index/R/61_sample_periods.R
 echo "end: $(date)"

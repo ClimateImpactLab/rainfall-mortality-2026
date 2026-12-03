@@ -37,6 +37,9 @@ p <- ggplot(temp, aes(x, est, colour = age, fill = age)) +
   theme_deck(10)
 save_pdf(p, "step2_temp_response.pdf", w = 10, h = 3.8)
 
+# the rain polynomial curve, when the polynomial is in the model (drought: control; precip: treatment)
+has_poly <- all(paste0("agegroup::1:prcp_poly_", 1:3) %in% names(M$coef))
+if (has_poly) {
 prcp <- map(names(AGES), \(a) {
   P <- seq(0, 100, by = 1)
   curve(a, paste0("prcp_poly_", 1:3), sweep(cbind(P, P^2, P^3), 2, M$ctrl_sd[paste0("prcp_poly_", 1:3)], "/")) |> mutate(x = P, age = AGES[[a]])
@@ -50,10 +53,11 @@ p <- ggplot(prcp, aes(x, est, colour = age, fill = age)) +
   labs(x = "daily precipitation (mm)", y = "% change in annual deaths\nfrom one day with P mm vs a dry day") +
   theme_deck(10)
 save_pdf(p, "step2_precip_response.pdf", w = 10, h = 3.8)
+}
 
 # numbers for the captions
 print(temp |> filter(x %in% c(-10, 0, 10, 30, 35)) |> mutate(across(c(est, se), \(v) round(v, 3))), n = Inf)
-print(prcp |> filter(x %in% c(10, 25, 50, 100)) |> mutate(across(c(est, se), \(v) round(v, 3))), n = Inf)
+if (has_poly) print(prcp |> filter(x %in% c(10, 25, 50, 100)) |> mutate(across(c(est, se), \(v) round(v, 3))), n = Inf)
 
 # ---------------------------------------------------------------------------
 # Check (Tom, 2026-12-02): 4th-order temperature polynomial (21_pooled_regression.R --spec=temp4)

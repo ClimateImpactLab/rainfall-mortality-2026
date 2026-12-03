@@ -1,17 +1,17 @@
 #========================================================================================#
-#' Step 1a-b: the drought index variables - maps and correlations
+#' Step 1a-b: the hazard's index variables (VI_HAZARD) - maps and correlations
 #'
-#' Units: the drought reg sample (units.rds, in_sample). Maps use every unit with
-#' the variable; correlations use units with all 8 (complete cases).
+#' Units: the reg sample (units.rds, in_sample). Maps use every unit with
+#' the variable; correlations use units with all of them (complete cases). Variables: VARS (hazard config).
 #' Every variable is oriented (higher rank = more vulnerable, see VARS$dir).
 #'
-#' Outputs (output/figures/drought_vi/):
+#' Outputs (output/figures/<hazard>_vi/):
 #'   map_variables.png                every variable's rank on one faceted world map
 #'   cor_heatmap_all.pdf, cor_heatmap_within.pdf   Spearman (upper triangle), all units | within
 #'                                    country; countries weighted equally
 #'   cor_pairs.png                    scatter of ranks, the 4 most related pairs
 #'   between_share.pdf                share of each variable's variance between countries (EU = 1)
-#'   rainfed_vs_cropland_irr.png      does irrigated_share double-count rainfed_share_land?
+#'   rainfed_vs_cropland_irr.png      (drought) does irrigated_share double-count rainfed_share_land?
 #'   tables/tab_variables.tex         concept, variable, source, direction, p10/p50/p90
 #'
 #' Run: sbatch 2_analysis/index/slurm/1_variables_and_indices.sbatch
@@ -21,7 +21,7 @@ source("2_analysis/index/R/_common.R")
 
 units <- readRDS(UNITS_FILE) |> filter(in_sample)
 cc <- units |> filter(if_all(all_of(VARS$var), \(x) !is.na(x)))
-message("reg-sample units: ", nrow(units), "; with all 8 vars: ", nrow(cc))
+message("reg-sample units: ", nrow(units), "; with all ", nrow(VARS), " vars: ", nrow(cc))
 
 # ---------------------------------------------------------------------------
 # Variable table
@@ -46,7 +46,7 @@ print(var_tab, width = Inf)
 m <- read_map(units$admin_code) |>
   left_join(units |> select(admin_code, all_of(VARS$var)), by = "admin_code")
 
-# All 8 on one figure, global map only, one shared colour scale (signed rank).
+# All variables on one figure, global map only, one shared colour scale (signed rank).
 # Each panel title gives the raw value at the least (p10) and most (p90) vulnerable end.
 panels <- map(seq_len(nrow(VARS)), \(k) {
   v <- VARS[k, ]
@@ -142,26 +142,29 @@ p <- between |>
   theme(panel.grid.major.y = element_blank())
 save_pdf(p, "between_share.pdf", w = 8, h = 4.5)
 
-# ---------------------------------------------------------------------------
-# Open question: does irrigated_share double-count rainfed_share_land?
-# If rainfed ~ cropland x (1 - irrigated), the farming and unirrigated concepts overlap
-# ---------------------------------------------------------------------------
-dc <- cc |> mutate(implied = cropland_share * (1 - irrigated_share))
-rho_dc <- cor(dc$implied, dc$rainfed_share_land, method = "spearman")
-r2_dc <- cor(dc$implied, dc$rainfed_share_land)^2
-message(sprintf("\nrainfed_share_land vs cropland x (1 - irrigated): Spearman %.2f, R2 (levels) %.2f", rho_dc, r2_dc))
-p <- ggplot(dc, aes(100 * implied, 100 * rainfed_share_land)) +
-  geom_bin_2d(binwidth = c(2.5, 2.5)) +
-  scale_fill_gradient(low = "#E6ECF7", high = INK, trans = "log10", name = "units") +
-  geom_abline(colour = CORAL, linetype = 2) +
-  coord_equal(xlim = c(0, 100), ylim = c(0, 100)) +
-  labs(x = "cropland share x (1 - irrigated share), % of land (EarthStat, HID)",
-       y = "rainfed cropland, % of land (SPAM)",
-       title = sprintf("Spearman %.2f, R² %.2f", rho_dc, r2_dc)) +
-  theme_deck(10)
-save_png(p, "rainfed_vs_cropland_irr.png", w = 6, h = 5)
+# Drought-only checks: does irrigated_share double-count rainfed_share_land? Is CV tied to dryness?
+if (HAZARD == "drought") {
+  # ---------------------------------------------------------------------------
+  # Open question: does irrigated_share double-count rainfed_share_land?
+  # If rainfed ~ cropland x (1 - irrigated), the farming and unirrigated concepts overlap
+  # ---------------------------------------------------------------------------
+  dc <- cc |> mutate(implied = cropland_share * (1 - irrigated_share))
+  rho_dc <- cor(dc$implied, dc$rainfed_share_land, method = "spearman")
+  r2_dc <- cor(dc$implied, dc$rainfed_share_land)^2
+  message(sprintf("\nrainfed_share_land vs cropland x (1 - irrigated): Spearman %.2f, R2 (levels) %.2f", rho_dc, r2_dc))
+  p <- ggplot(dc, aes(100 * implied, 100 * rainfed_share_land)) +
+    geom_bin_2d(binwidth = c(2.5, 2.5)) +
+    scale_fill_gradient(low = "#E6ECF7", high = INK, trans = "log10", name = "units") +
+    geom_abline(colour = CORAL, linetype = 2) +
+    coord_equal(xlim = c(0, 100), ylim = c(0, 100)) +
+    labs(x = "cropland share x (1 - irrigated share), % of land (EarthStat, HID)",
+         y = "rainfed cropland, % of land (SPAM)",
+         title = sprintf("Spearman %.2f, R² %.2f", rho_dc, r2_dc)) +
+    theme_deck(10)
+  save_png(p, "rainfed_vs_cropland_irr.png", w = 6, h = 5)
 
-# The CV sign: do erratic places also tend to be dry?
-message(sprintf("Spearman(raw CV, raw rainfall): %.2f",
-                cor(cc$baseline_prcp_cv, cc$baseline_prcp_mm, method = "spearman")))
+  # The CV sign: do erratic places also tend to be dry?
+  message(sprintf("Spearman(raw CV, raw rainfall): %.2f",
+                  cor(cc$baseline_prcp_cv, cc$baseline_prcp_mm, method = "spearman")))
+}
 message("done")

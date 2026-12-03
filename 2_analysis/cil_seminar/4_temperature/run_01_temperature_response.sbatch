@@ -4,7 +4,7 @@
 #SBATCH --partition=caslake
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=1
-#SBATCH --mem=32G
+#SBATCH --mem=10G
 #SBATCH --time=04:00:00
 #SBATCH --array=0-7
 #SBATCH --output=/project/cil/gcp/estimation/rainfall-mortality/logs/temperature/temp_response_%A_%a.log

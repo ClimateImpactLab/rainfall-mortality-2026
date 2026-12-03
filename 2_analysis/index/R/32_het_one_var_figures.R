@@ -1,6 +1,6 @@
 #========================================================================================#
 #' Step 3 figures and tables, from 31_het_by_rank.R's outputs (SCRATCH/step3/)
-#' All on the avg window (average of t and t-1, % change in deaths per 1 SD drier year).
+#' All on the combined window (LAG_COMBINE) and the HEADLINE summary of the treatment.
 #' One file per cut: "all" (main slides) and "within" (appendix).
 #'
 #'   step3_slopes_<cut>.pdf        linear slope (least -> most vulnerable unit) by variable and age
@@ -15,12 +15,12 @@ source("2_analysis/index/R/_common.R")
 IN <- file.path(SCRATCH, "step3")
 CUT_LAB <- c(all = "ranks over all units", within = "ranks within country")
 CUT_COL <- c(all = CORAL, within = BLUE)
-BIN_LAB <- c(bins5 = "fifths", bins10 = "tenths")
+BIN_LAB <- c(bins5 = "fifths", bins10 = "tenths")[BIN_SPECS]
 
 res <- list.files(IN, "\\.csv$", full.names = TRUE) |>
   map(\(f) read_csv(f, show_col_types = FALSE, col_types = cols(agegroup = "c", term = "c"))) |>
   bind_rows() |>
-  filter(window == "avg") |>
+  headline() |>
   left_join(select(VARS, var, name), by = "var") |>
   mutate(age = factor(age, c("0-4", "5-64", "65+")), name = factor(name, rev(VARS$name)))
 message("files: ", length(list.files(IN, "\\.csv$")))
@@ -36,7 +36,7 @@ for (k in names(CUT_LAB)) {
                     size = 0.3, linewidth = 0.7) +
     facet_wrap(~age, nrow = 1, scales = "free_x") +
     labs(title = CUT_LAB[[k]],
-         x = "slope: change in the drought effect from the least to the most vulnerable unit\n(% change in deaths per 1 SD drier year, average of t and t-1, 95% CI)",
+         x = SLOPE_XLAB,
          y = NULL) +
     theme_deck(10) + theme(panel.grid.major.y = element_blank())
   save_pdf(p, paste0("step3_slopes_", k, ".pdf"), w = 10, h = 4.6)
@@ -66,9 +66,9 @@ for (v in VARS$var) for (k in names(CUT_LAB)) {
     scale_x_continuous(labels = scales::label_percent(), breaks = c(0, 0.5, 1), limits = c(0, 1)) +
     labs(title = paste0(VARS$name[VARS$var == v], " (", CUT_LAB[[k]], ")"),
          x = "rank (higher = more vulnerable); each bin at its units' mean rank",
-         y = "% change in deaths per\n1 SD drier year (95% CI)") +
+         y = paste0("% change in deaths\n", EFFECT_SHORT, " (95% CI)")) +
     theme_deck(10)
-  save_pdf(p, paste0("step3_bins_", v, "_", k, ".pdf"), w = 10, h = 5)
+  save_pdf(p, paste0("step3_bins_", v, "_", k, ".pdf"), w = 10, h = if (length(BIN_LAB) > 1) 5 else 3.2)
 }
 message("\nbins per figure (fewer than 5 / 10 = tied ranks merged):")
 print(bind_rows(nbins) |> pivot_wider(names_from = spec, values_from = n_bins), n = Inf)

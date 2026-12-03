@@ -70,9 +70,14 @@ output/tables/wind_tc_validation/
 output/data/drought/
 output/data/precip-monthly/
 
-# Drought vulnerability index figures and tables, rebuilt by 2_analysis/index/
-# and copied to the Mac with rsync for the deck (not through GitHub)
-output/figures/drought_vi/
+# Vulnerability index figures and tables (drought_vi, precip_vi, precip_rel_vi), rebuilt by
+# 2_analysis/index/ and adhoc/{precip_urban,daily_extremes}/, and copied to the Mac with rsync
+# for the decks (not through GitHub). The compiled deck PDFs in 2_analysis/index/ are committed.
+output/figures/*_vi/
+
+# CIL seminar results (temperature response CSVs and figures), rebuilt by 2_analysis/cil_seminar/
+output/data/temperature_response/
+output/figures/cil_seminar/
 
 # Flow results
 output/data/flows/

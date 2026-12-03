@@ -1,0 +1,38 @@
+%============================================================================%
+% Shared preamble for the vulnerability index decks (drought, precip).
+% Each deck sets \hazard first, then \input{deck_preamble}:
+%   \newcommand{\hazard}{drought}
+% Figures and tables come from output/figures/<hazard>_vi/.
+%============================================================================%
+\edef\figdir{../../output/figures/\hazard _vi}
+\expandafter\graphicspath\expandafter{\expandafter{\figdir/}}
+\newcommand{\tabdir}{\figdir/tables}
+
+
+% Numbered sections in the contents slide, to match the header slides
+\setbeamertemplate{section in toc}[sections numbered]
+
+% Numbered section header slides (the theme's are unnumbered)
+\setbeamertemplate{section page}{%
+  \centering
+  {\usebeamerfont{section title}\usebeamercolor[fg]{section title}%
+   \Large\insertsectionnumber.~\insertsectionhead\par}}
+% Numbered subsection header slides (used in section 5)
+\setbeamertemplate{subsection page}{%
+  \centering
+  {\usebeamerfont{section title}\usebeamercolor[fg]{section title}%
+   \large\insertsectionnumber.\insertsubsectionnumber~\insertsubsectionhead\par}
+  \vspace{0.6em}{\small\color{Gray}\insertsectionhead\par}}
+\AtBeginSubsection[]{%
+  \begin{frame}[plain,noframenumbering]
+    \subsectionpage
+  \end{frame}}
+
+% A full-width figure with a one- or two-line caption below
+\newcommand{\figslide}[2]{%
+  \centering
+  \includegraphics[width=\linewidth,height=0.66\textheight,keepaspectratio]{#1}
+
+  \vspace{0.2em}
+  \raggedright\small #2}
+
