@@ -38,7 +38,7 @@ source(file.path(build_dir, "paths.R"))
 source(file.path(build_dir, "climate_inputs.R"))
 
 # Het panel, for deaths and unit-years
-het_panel_file <- "/project/cil/gcp/estimation/rainfall-mortality/climate_data/ERA5-LAND/precip_heterogeneity/precip_het_panel.rds"
+het_panel_file <- "/project/cil/gcp/estimation/rainfall-mortality/mortality_data/annual/panel_update/reg_panels/precip_het_panel.rds"
 
 # Where the comparison is saved
 OUT_DIR <- "/project/cil/gcp/estimation/rainfall-mortality/climate_data/station_check"

@@ -1,0 +1,115 @@
+% BeamerTheme.sty -- minimal research-talk theme (Bearpark), shared across the repo
+%
+% Usage (path relative to the .tex file, e.g. from 2_analysis/index/):
+%   \documentclass[11pt,aspectratio=169]{beamer}
+%   \usepackage{../../0_utils/BeamerTheme}          % Palatino text and maths (default)
+%   \usepackage[sans]{../../0_utils/BeamerTheme}    % Computer Modern Sans instead
+%
+% What it sets up
+%   * Beamer's default theme with the dove colour theme: black on white,
+%     no navigation symbols, slide number "n / total" bottom right.
+%   * Section header slides: the section title alone, centred, unnumbered
+%     and without a slide number. Every \section{} gets one automatically.
+%   * Backup slides after \appendix do not count towards the total
+%     (appendixnumberbeamer).
+%   * Two accent colours: Coral (\Cc{}) for the key concept, Teal (\Tt{},
+%     a blue) for its contrast. Ink and Gray for text-like elements.
+%   * TikZ with overlay support: [visible on=<2->] on any scope or node.
+%   * Helpers: \revealrow (table rows that appear one per click),
+%     \legline (legend entries drawn in LaTeX), \stem (impulse stems),
+%     \gotobackup / \returnfrom (buttons to and from backup slides).
+
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{BeamerTheme}[2026/11/12 minimal research-talk theme (Bearpark)]
+
+\newif\ifbearpark@sans
+\DeclareOptionBeamer{sans}{\bearpark@sanstrue}
+\ProcessOptionsBeamer
+
+\mode<presentation>
+
+% ---- look ---------------------------------------------------------------
+\usetheme{default}
+\usecolortheme{dove}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{footline}[frame number]
+\setbeamertemplate{itemize item}{\textbullet}
+\setbeamertemplate{itemize subitem}{\textperiodcentered}
+\setbeamertemplate{enumerate items}[default]
+
+\ifbearpark@sans\else
+  \RequirePackage{mathpazo}
+  \usefonttheme{serif}
+\fi
+
+% ---- packages -----------------------------------------------------------
+\RequirePackage{amsmath,amssymb}
+\RequirePackage{booktabs}
+\RequirePackage{array}
+\RequirePackage{xcolor}
+\RequirePackage{tikz}
+\usetikzlibrary{arrows.meta,calc,positioning,decorations.pathreplacing}
+% backup slides after \appendix don't count towards the "n / total" footer
+\RequirePackage{appendixnumberbeamer}
+
+% ---- colours ------------------------------------------------------------
+% Coral = the key concept (one idea per talk); Teal (a blue) = its contrast.
+\definecolor{Coral}{HTML}{DE3E56}
+\definecolor{Teal}{HTML}{3B82F6}
+\definecolor{Gray}{HTML}{555555}
+\definecolor{Ink}{HTML}{2B2D42}
+\providecommand{\Cc}[1]{\textcolor{Coral}{#1}}
+\providecommand{\Tt}[1]{\textcolor{Teal}{#1}}
+
+% ---- maths shorthands -----------------------------------------------------
+\providecommand{\E}{\mathbb{E}}
+\providecommand{\Var}{\operatorname{Var}}
+\providecommand{\Cov}{\operatorname{Cov}}
+
+% ---- section header slides ------------------------------------------------
+\setbeamertemplate{section page}{%
+  \centering
+  {\usebeamerfont{section title}\usebeamercolor[fg]{section title}%
+   \Large\insertsectionhead\par}}
+\AtBeginSection[]{%
+  \begin{frame}[plain,noframenumbering]
+    \sectionpage
+  \end{frame}}
+
+% ---- TikZ with overlays ----------------------------------------------------
+% \begin{scope}[visible on=<2->] ... \end{scope} keeps its space but is
+% transparent until slide 2, so a diagram never moves between clicks.
+% alt=<2>{style if on}{style otherwise} switches styles by overlay.
+\tikzset{invisible/.style={opacity=0},
+  visible on/.style={alt={#1{}{invisible}}},
+  alt/.code args={<#1>#2#3}{\alt<#1>{\pgfkeysalso{#2}}{\pgfkeysalso{#3}}}}
+
+% impulse drawn as a stem on a time axis: \stem{x}{colour}
+\providecommand{\stem}[2]{%
+  \draw[#2,line width=1.9pt] (#1,0) -- (#1,0.80);
+  \fill[#2] (#1,0.80) circle (2.6pt);}
+
+% ---- tables that build one row per click -----------------------------------
+% \revealrow{overlay}{label}{content}: the row appears from that overlay on,
+% and its label is coral on that overlay. Use in a two-column tabular with
+% p{} columns. (\leavevmode stops \uncover adding an empty line at the top of
+% a p-cell.)
+\providecommand{\revealrow}[3]{%
+  \leavevmode\uncover<#1->{\alt<#1>{\textcolor{Coral}{\textbf{#2}}}{\textbf{#2}}}
+  & \leavevmode\uncover<#1->{#3}}
+
+% ---- legends drawn in LaTeX (e.g. under a cropped figure) -------------------
+% \legline{colour}{tikz style}{label}, e.g. \legline{Coral}{dashed}{Active}
+\providecommand{\legline}[3]{%
+  \tikz[baseline=-0.6ex]\draw[#1,line width=1.6pt,#2] (0,0) -- (0.55,0);~#3}
+
+% ---- backup-slide buttons ----------------------------------------------------
+% On the main slide:   \gotobackup{backuplabel}{Short description}
+% On the backup slide: \returnfrom{mainlabel}
+% (give both frames [label=...]).
+\providecommand{\gotobackup}[2]{%
+  \par\vfill\hfill\hyperlink{#1}{\beamergotobutton{#2}}}
+\providecommand{\returnfrom}[1]{%
+  \par\vfill\hfill\hyperlink{#1}{\beamerreturnbutton{Back}}}
+
+\mode<all>

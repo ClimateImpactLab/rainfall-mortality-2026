@@ -16,8 +16,9 @@
 # Old-panel countries use the climate crosswalk, other countries keep their 
 # cleaned mortality IDs, including underscores.
 # 
-# Harvested area counts land cropped twice in a year twice, sorainfed_share_land 
-# can exceed 1 where there is double cropping.
+# Harvested area counts land cropped twice in a year twice, and admin units
+# smaller than a SPAM cell (about 10 km) can get more harvested area than land
+# (up to 33 times). So rainfed_share_land is capped at 1.
 # Units missing from the source files stay missing.
 #
 # Input:  heterogeniety_data/cropland_irrigation/<COUNTRY>/current_boundaries/
@@ -101,7 +102,7 @@ spam_ready <- panel_climate_ids(spam, c("irrigated_share_spam", "rainfed_ha"), i
 # The full join keeps units found in either source
 ag_land <- cropland_ready %>%
   full_join(spam_ready, by = c("iso", "admin_id")) %>%
-  mutate(rainfed_share_land = (rainfed_ha / 100) / if_else(land_km2 > 0, land_km2, NA_real_)) %>%
+  mutate(rainfed_share_land = pmin((rainfed_ha / 100) / if_else(land_km2 > 0, land_km2, NA_real_), 1)) %>%
   select(iso, admin_id, all_of(ag_land_vars))
 
 

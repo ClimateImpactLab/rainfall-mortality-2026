@@ -124,7 +124,7 @@ $RSCRIPT 05_temp_interaction_figures.R
 `output/data/drought/global-annual/het` in the repo.
 
 * input panel: `DATA/mortality_data/annual/panel_update/combined_panel/03_panel_full.csv`
-* reg-ready panel (from 01): `DATA/climate_data/ERA5-LAND/drought/global_annual/global_het_panel.rds`
+* reg-ready panel (from 01): `DATA/mortality_data/annual/panel_update/reg_panels/drought_het_panel.rds`
 * old (August) panel, for `--panel=old`: `DATA/climate_data/ERA5-LAND/drought/global_annual/global_drought_panel.rds`
 * logs: `DATA/climate_data/ERA5-LAND/drought/global_annual/logs/`
 * results (`het_<part>_<measure>.csv`): `OUT/`
