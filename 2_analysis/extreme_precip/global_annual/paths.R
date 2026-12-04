@@ -10,6 +10,12 @@
 # building cover (read by 01)
 panel_file <- "/project/cil/gcp/estimation/rainfall-mortality/mortality_data/annual/panel_update/combined_panel/03_panel_full.rds"
 
+# Yearly precip cubic of each admin unit in ERA5-Land and CHIRPS, the full
+# climate series (1950-2025 and 1981-2025), for the precip at t-2 and t+2 to
+# t+4 in 01
+annual_climate_file <- "/project/cil/gcp/estimation/rainfall-mortality/mortality_data/annual/panel_update/climate_inputs/annual_climate.csv"
+annual_chirps_file <- "/project/cil/gcp/estimation/rainfall-mortality/mortality_data/annual/panel_update/climate_inputs/annual_chirps.csv"
+
 # Climate files made by 01 and the bins scripts (wettest day, daily measures,
 # rain bins)
 het_panel_dir <- "/project/cil/gcp/estimation/rainfall-mortality/climate_data/ERA5-LAND/precip_heterogeneity"
@@ -27,17 +33,14 @@ era5_chirps_ratio_file <- "/project/cil/gcp/estimation/rainfall-mortality/climat
 # check in checks/05_drift_checks.R
 drought_het_panel_file <- "/project/cil/gcp/estimation/rainfall-mortality/mortality_data/annual/panel_update/reg_panels/drought_het_panel.rds"
 
+# Kummu GDP per capita per admin unit and year, 1990-2024 (constant 2021 PPP
+# dollars), for the income by year and the 5-year average before each year
+# (--income=rolling) in 01
+kummu_year_income_file <- "/project/cil/gcp/estimation/rainfall-mortality/income_data/kummu/output/constant_2021_2026_11_21/kummu_admin_year_income.csv"
+
 # GHSL 2010 population per admin unit, for the population cutoff of the
 # subsample profiles (02)
 ghsl_density_file <- "/project/cil/gcp/estimation/rainfall-mortality/heterogeniety_data/pop_density/current_boundaries/ghsl_density.csv"
-
-# Per admin unit, one CSV per source and shard (from 1_data/heterogeniety_data/
-# 1_data_cleaning): HAND (height above nearest drainage), GMIS impervious
-# surface, landslide susceptibility and travel time to care (read by 01)
-hand_dir <- "/project/cil/gcp/estimation/rainfall-mortality/heterogeniety_data/elevation_data/hand/output"
-impervious_dir <- "/project/cil/gcp/estimation/rainfall-mortality/heterogeniety_data/impervious"
-landslide_dir <- "/project/cil/gcp/estimation/rainfall-mortality/heterogeniety_data/landslide"
-travel_time_dir <- "/project/cil/gcp/estimation/rainfall-mortality/heterogeniety_data/travel_time"
 
 # Reg results (made by 03), one folder per kind of run: pooled, heterogeneity
 # terciles, subsample profiles and rank gradients.

@@ -8,6 +8,7 @@
 .ipynb_checkpoints/
 __pycache__/
 CLAUDE.md
+*.pyc
 
 # -----------------------
 # Logs
@@ -29,6 +30,8 @@ logs/
 # -----------------------
 temp/
 checks/
+# The extreme precip checks are code, not temporary output
+!2_analysis/extreme_precip/global_annual/checks/
 
 # -----------------------
 # LaTeX build artefacts
