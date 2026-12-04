@@ -1,16 +1,13 @@
 #========================================================================================#
-#' Unit-level cross-section of the drought heterogeneity variables
+#' Step 0: one row per admin unit with the hazard's heterogeneity variables (VI_HAZARD; config in
+#' hazards/<hazard>.R), so the indices can be built without loading the panel. The het vars are
+#' fixed in time; this checks that.
 #'
-#' Collapses Marine's drought reg panel (admin unit x year x age group) to one row
-#' per admin unit with its het vars, so the vulnerability indices can be built
-#' without loading the panel. The het vars are fixed in time; this checks that.
+#' Sample: rows with the hazard's treatment and lagged controls at t, t-1, t+1 and both temp
+#' terms (SAMPLE_TERMS; drought: spi12_dry and the precip poly, as Marine's main spec).
+#' in_sample = the unit has at least one such row. Also tavg_mean, the unit's annual mean temperature.
 #'
-#' Sample: as in Marine's 2_analysis/drought/global_annual/02_heterogeneity_regs.R
-#' (main spec): rows with spi12_dry and the precip poly at t, t-1, t+1 and both
-#' temp terms. in_sample = the unit has at least one such row.
-#' Income: log_gdppc = log_gdppc_2000_2010 (Kummu, her default).
-#'
-#' Input:   panel_update/reg_panels/drought_het_panel.rds
+#' Input:   the hazard's panel (PANEL_FILE)
 #' Output:  SCRATCH/units.rds, one row per admin_code (coverage by country is printed to the log)
 #'
 #' Run: sbatch 2_analysis/index/slurm/0_unit_cross_section.sbatch
@@ -18,34 +15,25 @@
 
 source("2_analysis/index/R/_common.R")
 
-PANEL_FILE <- file.path(
-  "/project/cil/gcp/estimation/rainfall-mortality/mortality_data/annual",
-  "panel_update/reg_panels/drought_het_panel.rds"
-)
 OUT_DIR <- SCRATCH
 
-# The index variables, plus SPAM irrigation as a check on irrigated_share
-HET_VARS <- c("log_gdppc", "urban_share", "baseline_prcp_mm", "baseline_prcp_cv",
-              "cropland_share", "rainfed_share_land", "irrigated_share")
-EXTRA_VARS <- c("irrigated_share_spam")
+# The index variables (hazard config; tavg_mean is computed below from tavg_1), plus extra
+# unit-level columns kept for checks
+HET_VARS <- setdiff(VARS$var, "tavg_mean")
 ID_VARS <- c("admin_code", "iso", "country_group", "adm1_code")
 
-# Regression terms that define the sample (Marine's main spec: spi12_dry, ERA5-Land)
-WHEN <- c("", "_lag1", "_lead1")
-CLIMATE <- c(paste0("spi12_dry", WHEN),
-             as.vector(outer(paste0("prcp_poly_", 1:3), WHEN, paste0)),
-             "tavg_1", "tavg_2")
+# Regression terms that define the sample (hazard config: the treatment and lagged controls at
+# t, t-1, t+1, and temperature)
+CLIMATE <- SAMPLE_TERMS
 
 # ---------------------------------------------------------------------------
 # 1. Read, keep the columns we need
 # ---------------------------------------------------------------------------
 t0 <- Sys.time()
-panel <- readRDS(PANEL_FILE)
+panel <- prep_units_panel(prep_panel(readRDS(PANEL_FILE)))
 message("panel: ", format(nrow(panel), big.mark = ","), " rows, ", ncol(panel), " columns (",
         round(as.numeric(difftime(Sys.time(), t0, units = "secs"))), "s to read)")
 message("columns: ", paste(names(panel), collapse = ", "))
-
-panel <- mutate(panel, log_gdppc = log_gdppc_2000_2010)
 
 needed <- c(ID_VARS, "year", "agegroup", CLIMATE, HET_VARS, EXTRA_VARS)
 missing_vars <- setdiff(needed, names(panel))
@@ -117,18 +105,18 @@ s |>
   mutate(share_missing = round(share_missing, 3)) |>
   print(n = Inf)
 
-message("\nunits with all 7 index vars: ", sum(complete.cases(s[HET_VARS])), " of ", nrow(s))
+message("\nunits with all ", length(HET_VARS), " index vars (before tavg_mean): ", sum(complete.cases(s[HET_VARS])), " of ", nrow(s))
 
 cov <- s |>
   group_by(iso, country_group) |>
   summarise(units = n(), years = paste0(min(first_year), "-", max(last_year)),
-            all_7 = sum(complete.cases(pick(all_of(HET_VARS)))),
+            all_vars = sum(complete.cases(pick(all_of(HET_VARS)))),
             across(all_of(CHECK_VARS), \(x) round(mean(is.na(x)), 2)),
             .groups = "drop") |>
   arrange(desc(units))
 
 message("\nunits per country and share missing (only vars with any missing shown):")
-print(select(cov, iso, country_group, units, years, all_7, where(\(x) is.numeric(x) && any(x > 0))),
+print(select(cov, iso, country_group, units, years, all_vars, where(\(x) is.numeric(x) && any(x > 0))),
       n = Inf, width = Inf)
 
 message("\ndone in ", round(as.numeric(difftime(Sys.time(), t0, units = "mins")), 1), " min")

@@ -3,7 +3,7 @@
 #SBATCH --account=cil
 #SBATCH --partition=cil
 #SBATCH --cpus-per-task=1
-#SBATCH --mem=2G
+#SBATCH --mem=4G
 #SBATCH --time=00:30:00
 #SBATCH --output=/scratch/midway3/%u/logs/%x-%j.out
 

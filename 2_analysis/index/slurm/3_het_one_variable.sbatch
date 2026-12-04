@@ -8,7 +8,7 @@
 #SBATCH --array=0-47%8
 #SBATCH --output=/scratch/midway3/%u/logs/%x-%A_%a.out
 
-# Step 3: drought x one variable's rank (8 vars x 2 cuts x linear/bins5/bins10 = 48 tasks). Needs units.rds.
+# Step 3: treatment x one variable's rank (vars x 2 cuts x specs; array size: run_all.sh, default = drought). Needs units.rds.
 # Submit from the repo root: sbatch 2_analysis/index/slurm/3_het_one_variable.sbatch  (or run 2_analysis/index/slurm/run_all.sh)
 
 set -e

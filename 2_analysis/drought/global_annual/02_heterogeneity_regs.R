@@ -83,6 +83,9 @@ get_arg <- function(name, default) {
 #  - baseline = fixed | rolling30
 #      SPI-12 against 1981-2010, or against the 30 years before (only with
 #      measure spi12_dry and ERA5-Land)
+#  - placebo = yes | no
+#      no: drought and precip at t+1 left out of the reg, on the same rows
+#      (files end in _noplacebo)
 
 MEASURE <- get_arg("measure", "spi12_dry")
 PART <- get_arg("part", "pooled")
@@ -94,7 +97,8 @@ PANEL <- get_arg("panel", "new")
 PRODUCT <- get_arg("product", "era5land")
 FE_SET <- get_arg("fe", "saturated")
 BASELINE <- get_arg("baseline", "fixed")
-stopifnot(PRODUCT %in% c("era5land", "chirps", "era5land_chirpsample"), FE_SET %in% c("saturated", "main"),
+PLACEBO <- get_arg("placebo", "yes")
+stopifnot(PLACEBO %in% c("yes", "no"), PRODUCT %in% c("era5land", "chirps", "era5land_chirpsample"), FE_SET %in% c("saturated", "main"),
           BASELINE %in% c("fixed", "rolling30"),
           BASELINE == "fixed" | (MEASURE == "spi12_dry" & PRODUCT == "era5land"))
 
@@ -119,7 +123,8 @@ OUTPUT_FILE <- file.path(results_dir,
                                 if (PANEL == "old") "_oldpanel",
                                 if (FE_SET == "main") "_mainfe",
                                 if (PRODUCT == "chirps") "_chirps" else if (PRODUCT == "era5land_chirpsample") "_chirpsample",
-                                if (BASELINE == "rolling30") "_roll30", ".csv"))
+                                if (BASELINE == "rolling30") "_roll30",
+                                if (PLACEBO == "no") "_noplacebo", ".csv"))
 
 
 # -----------------------
@@ -220,6 +225,15 @@ panel <- mutate(panel, log_gdppc = .data[[paste0("log_gdppc_", INCOME)]])
 # rows with every rainfall and temp term (drops the few admin units with no climate)
 panel <- filter(panel, if_all(all_of(c(DROUGHT, POLY, "tavg_1", "tavg_2")), ~ !is.na(.x)))
 message(MEASURE, ", ", PART, ": ", nrow(panel), " rows, ", n_distinct(panel$admin_code), " admin units")
+
+# --placebo=no: same rows, but drought and precip at t+1 leave the reg, and
+# only t, t-1 and the total are reported
+if (PLACEBO == "no") {
+  WHEN <- WHEN[c("t", "t-1")]
+  WINDOWS <- WINDOWS[c("t", "t-1", "t + t-1")]
+  DROUGHT <- paste0(MEASURE, WHEN)
+  POLY <- paste0(rep(paste0("prcp_poly_", 1:3), each = length(WHEN)), WHEN)
+}
 
 # One row per admin unit with its het vars, to cut the groups on (so each tercile has a third of the admin units)
 places <- distinct(panel, admin_code, country_group, across(all_of(HET_VARS)))

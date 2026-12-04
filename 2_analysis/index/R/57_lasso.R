@@ -25,6 +25,9 @@
 #========================================================================================#
 
 source("2_analysis/index/R/_common.R")
+# This step uses drought's variables (D = spi12_dry, the precip poly as controls): it runs only for
+# a hazard whose config sets WEIGHTS_LASSO (drought). run_all.sh and 9_figures.sbatch skip it otherwise.
+if (!isTRUE(get0("WEIGHTS_LASSO"))) stop("step runs for drought only (WEIGHTS_LASSO in the hazard config)")
 suppressPackageStartupMessages({ library(fixest); library(glmnet) })
 setFixest_nthreads(1)
 

@@ -23,6 +23,22 @@ wind_tc_validation/   Young-Hsiang tropical-cyclone mortality regressions with
                       -> output/slides/wind_tc_validation.tex
 ```
 
+Two more folders work differently (see "Extensions of the index pipeline" below): they reuse
+the vulnerability-index pipeline in `2_analysis/index/` and feed its decks.
+
+```text
+precip_urban/         diagnostics and variants of the precip index pipeline: the
+                      urban-share slope under one change at a time (placebo, FE,
+                      weights, samples), the quadratic polynomial, 150-mm figures
+                      -> 2_analysis/index/precip_vulnerability_index.tex
+                      (diag_urban.R also feeds the precip_rel deck)
+
+daily_extremes/       the locally-extreme-days measure: description, and Model 0
+                      under leave-one-out / weights / trends, with robustness figures
+                      -> 2_analysis/index/precip_rel_vulnerability_index.tex
+                      -> 2_analysis/index/precip_summary.tex
+```
+
 ## Shared setup
 
 Every script starts with the same four-line bootstrap, which walks up the
@@ -165,3 +181,46 @@ Rscript adhoc/wind_tc_validation/04_lag_window_sweep.R
 
 The wind jackknives and lag sweep are memoized. Set `REFRESH=1` to force a
 recompute.
+
+## Extensions of the index pipeline (`precip_urban/`, `daily_extremes/`)
+
+These scripts do not use `adhoc/_common.R`. They source the index pipeline's
+`2_analysis/index/R/_common.R` (hazard from `VI_HAZARD`), read its scratch folder
+(`/scratch/midway3/$USER/vulnerability_index/<hazard>/`) and write figures and tables to its
+figure folder (`output/figures/<hazard>_vi/`), so the index decks pick them up directly. Run
+the pipeline for that hazard first (`2_analysis/index/slurm/run_all.sh <hazard>`). The
+`*_quad.R` and `model0_variants.R` wrappers run the pipeline's own step-3 / Model 0 code with
+one change (quadratic treatment; a dropped country, weights, trends), writing to their own
+scratch subfolders. Same R environment as the index pipeline.
+
+From the repo root, with `RSCRIPT=/path/to/Rscript` exported:
+
+```bash
+# precip deck (after run_all.sh precip)
+VI_HAZARD=precip sbatch adhoc/precip_urban/diag_urban.sbatch         # 40 specs, urban share
+VI_HAZARD=precip sbatch adhoc/precip_urban/step3_quad.sbatch         # step 3, quadratic
+VI_HAZARD=precip sbatch adhoc/precip_urban/model0_quad.sbatch        # Model 0, quadratic
+# then, on a login node, for 50 mm and again with VI_SUMMARY=x150:
+VI_HAZARD=precip Rscript adhoc/precip_urban/diag_urban_figures.R
+VI_HAZARD=precip Rscript adhoc/precip_urban/step3_quad_figures.R
+VI_HAZARD=precip Rscript adhoc/precip_urban/model0_quad_figure.R
+
+# precip_rel deck (after run_all.sh precip_rel)
+VI_HAZARD=precip_rel Rscript adhoc/daily_extremes/describe_extremes.R
+V="log_gdppc urban_share pop_density built_share_pop share_pop_elev_lt_10m hand_pop_lt_5m baseline_prcp_mm wettest_day_mm"
+L="base,placebo,event,drop_PHL_placebo,unit_trend_placebo,adm1_urban_placebo,only_PHL"   # urban share
+for v in $V; do [ $v = urban_share ] || L="$L,placebo:$v,unit_trend_placebo:$v"; done
+for sp in base drop_USA drop_BRA drop_JPN drop_PHL drop_MEX drop_COL_ECU drop_THA drop_ITA drop_CHN \
+          drop_EUROPE pois_unitw ols_popw ols_unw plus_total_r unit_trend; do
+  for v in $V; do [ "$sp:$v" = base:urban_share ] || L="$L,$sp:$v"; done
+done
+N=$(echo $L | tr ',' '\n' | wc -l)
+VI_HAZARD=precip_rel SPECS=$L sbatch --mem=9G --array=0-$((N - 1))%8 adhoc/precip_urban/diag_urban.sbatch
+VI_HAZARD=precip_rel sbatch adhoc/daily_extremes/model0_variants.sbatch
+# then, on a login node:
+VI_HAZARD=precip_rel Rscript adhoc/precip_urban/diag_urban_figures.R
+VI_HAZARD=precip_rel Rscript adhoc/daily_extremes/robustness_figures.R
+```
+
+Each regression job is 1 CPU and 3-9 GB; the precip_rel diagnostics are ~140 short jobs
+(about 50 minutes at 8 at a time).

@@ -1,0 +1,193 @@
+%============================================================================%
+% Extreme precipitation and mortality heterogeneity: a short summary for coauthors
+%
+% 15 slides. Figures and tables come from the precip and precip_rel decks
+% (output/figures/precip_vi/, output/figures/precip_rel_vi/); see
+% precip_vulnerability_index.tex and precip_rel_vulnerability_index.tex for the detail.
+%
+% Compile from this folder (on Midway, the texlive modules are broken; use):
+%   export PATH=/software/texlive-2023/bin/x86_64-linux:$PATH
+%   latexmk -pdf precip_summary.tex && latexmk -c
+%============================================================================%
+\documentclass[11pt,aspectratio=169]{beamer}
+\usepackage{../../0_utils/BeamerTheme}   % the repo's beamer theme
+
+\usepackage{array}
+\newcommand{\hazard}{precip_rel}
+\input{deck_preamble}   % \figslide, \tabdir (precip_rel figures)
+\newcommand{\pdir}{../../output/figures/precip_vi}       % the polynomial (precip) deck's figures
+\newcommand{\rdir}{../../output/figures/precip_rel_vi}   % the locally-extreme-days deck's figures
+
+\title{Extreme rain and mortality: who is most vulnerable?}
+\subtitle{Where we are, and options for next steps (summary for discussion)}
+\author{Tom Bearpark}
+\date{\today}
+
+\begin{document}
+
+\begin{frame}
+  \titlepage
+\end{frame}
+
+% ---------------------------------------------------------------------
+\begin{frame}{Key results}
+  \small
+  \begin{itemize}\setlength{\itemsep}{0.5em}
+    \item \textbf{No pooled effect of heavy rain on annual mortality}, at any age, with either exposure measure: under
+      0.1\% of annual deaths per heavy-rain day.
+    \item \textbf{The usual exposure (daily-rain polynomial) is identified by three countries}: Colombia, Ecuador and the
+      Philippines carry 90\% of its variation after the fixed effects.
+    \item \textbf{A new measure, days above each place's own 99th percentile}, spreads identification across countries in
+      proportion to deaths, and gives a clean placebo. The pooled effect is still $\approx 0$.
+    \item \textbf{Heterogeneity looks large at first:} rural, unbuilt and poor places respond more (the opposite of the
+      urban-flooding hypothesis). Robust to leaving out any country and to the weights.
+    \item \textbf{But it fails the placebo}: next year's rain ``predicts'' the same gradients, and unit-specific trends
+      remove them all. Slow rural--urban mortality trends, not rain.
+    \item \textbf{Next:} a trend-robust annual spec, and a monthly test (monthly deaths exist for 9 countries).
+  \end{itemize}
+\end{frame}
+
+% ---------------------------------------------------------------------
+\begin{frame}{What we did}
+  \small
+  \begin{itemize}\setlength{\itemsep}{0.45em}
+    \item \textbf{One shared pipeline} for drought and extreme rain (and a third, ``locally extreme days''), same steps and
+      slides for each:
+      \begin{enumerate}\setlength{\itemsep}{0.1em}
+        \item 8 vulnerability variables, 5 concepts: poor, urban (share, density, building cover), coastal (people
+          below 10 m), riverine (people near rivers), unaccustomed (rainfall, typical wettest day)
+        \item pooled response (Poisson; FE unit $\times$ age, country $\times$ year $\times$ age, ADM1 $\times$ year
+          $\times$ age; drought and temperature controls)
+        \item heterogeneity one variable at a time (rank $\times$ treatment), then by index, then learned by age (OLS
+          Model 0, cross-validated choice of concepts)
+      \end{enumerate}
+    \item \textbf{Sample:} 16,737 units in 53 countries, 1968--2024 (444k unit-years).
+    \item \textbf{New data:} days above each unit's own extreme thresholds, 1950--2025, from the admin-level daily
+      ERA5-Land means behind the panel (all countries; totals match the panel exactly).
+    \item \textbf{Checks}: placebo ($t+1$), leave-one-country-out, weights, unit-specific trends, finer FE, cubic vs
+      quadratic, 50 vs 150 mm.
+  \end{itemize}
+\end{frame}
+
+% ---------------------------------------------------------------------
+\begin{frame}{Start: the daily-rain polynomial shows no pooled effect}
+  \small
+  \[
+    \log \E[\text{deaths}_{iat}] = \sum_{\ell\in\{t,t-1\}} \sum_{p=1}^{3} \theta_{ap\ell}\, \textstyle\sum_{d} P_{id\ell}^{\,p}
+      + \text{drought} + \text{temperature} + \text{FE} + \log \text{pop}
+  \]
+  \begin{itemize}\setlength{\itemsep}{0.45em}
+    \item $P_{id\ell}$: rain on day $d$ (mm; powers per grid cell, population-weighted, summed over the year). One day of
+      $X$ mm vs a dry day: $100\sum_p \theta_p X^p$ \% of annual deaths.
+    \item \textbf{One 50-mm day, $t$ + $t-1$:} 0--4 +0.05\% (SE 0.09), 5--64 $-0.06$ (0.04), 65+ +0.01 (0.02).
+    \item Robust to CHIRPS, dropping Colombia and Ecuador, winsorising, wind controls, quadratic instead of cubic.
+  \end{itemize}
+\end{frame}
+
+% ---------------------------------------------------------------------
+\begin{frame}{Problem 1: the polynomial is identified by three countries}
+  \centering\small
+  \resizebox{0.85\linewidth}{!}{\input{\pdir/tables/tab_diag_country_shares.tex}}
+
+  \vspace{0.6em}\raggedright\footnotesize
+  \% of each exposure's variation left after the FE and controls, weighted by deaths (roughly what the Poisson fit uses).
+  Colombia, Ecuador and the Philippines hold 90\% of the cubic and 84\% of the quadratic, with 6.7\% of deaths. Very
+  wet places dominate an absolute-mm exposure (some Colombian values look implausible: up to 19,300 mm a year).
+\end{frame}
+
+% ---------------------------------------------------------------------
+\begin{frame}{Problem 2: the urban gradient fails the placebo}
+  \figslide{\pdir/diag_urban_lags.pdf}{Urban-share slope (most minus least urban unit), one 50-mm day. 65+: $t+1$ \Cc{$-0.12$}
+  (SE 0.05), $t$ $-0.11$ (0.05): next year's rain ``predicts'' it as well. Without the Philippines, or with unit-specific
+  trends, it is $\approx 0$.}
+\end{frame}
+
+\begin{frame}{Why: rural death rates in the Philippines rise by half over 2006--2019}
+  \figslide{\pdir/diag_urban_phl_rates.pdf}{Philippine municipalities (1,461 units). Likely death registration catching up in
+  rural areas. ADM1 $\times$ year FE remove regional shocks, not rural--urban differences within a region, so this slow
+  trend lines up with rain $\times$ urban rank at every lag.}
+\end{frame}
+
+% ---------------------------------------------------------------------
+\begin{frame}{A new measure: days above each place's own extreme threshold}
+  \figslide{\rdir/extremes_thresholds_by_country.pdf}{Main: days above the unit's own 99th percentile of daily rain (1981--2010)
+  and above 20 mm; 3.6 a year on average. Also: 95th / 99.9th percentile, 1-in-2 / 5 / 10-year days. Thresholds: median
+  31 mm, from 11 mm (Cabo Verde) to 59 mm (Costa Rica); 1-in-10-year day up to 160 mm (Philippines).}
+\end{frame}
+
+\begin{frame}{It spreads identification across countries}
+  \centering\small
+  \resizebox{0.85\linewidth}{!}{\input{\rdir/tables/tab_extremes_country_shares.tex}}
+
+  \vspace{0.6em}\raggedright\footnotesize
+  Same calculation as before. Days above p99: USA 35\%, Brazil 14\%, Japan 9\%; 9 countries for 80\% (deaths: 14),
+  against 3 for the cubic. Correlation with the annual rain total only 0.27: it measures intensity, not wet years.
+\end{frame}
+
+\begin{frame}{Still no pooled effect, now with a clean placebo}
+  \figslide{\rdir/step2_robustness.pdf}{One extra locally extreme day, $t$ + $t-1$: 0--4 +0.04\% (SE 0.09), 5--64 +0.03 (0.06),
+  65+ $-0.02$ (0.03). Placebo ($t+1$): 0.01, $-0.01$, $-0.02$. Same for every threshold, floor, return period, + annual
+  total, without the Philippines or COL/ECU, and with unit trends.}
+\end{frame}
+
+% ---------------------------------------------------------------------
+\begin{frame}{Heterogeneity at first sight: rural, unbuilt and poor places respond more}
+  \figslide{\rdir/step3_slopes_all.pdf}{Slope, most minus least ``vulnerable'' unit (as assumed), one extra extreme day. Urban
+  share \Cc{$-1.74$}, $-1.50$, $-0.69$ (0--4, 5--64, 65+; SE 0.49, 0.28, 0.15); building cover, density alike; poor +0.82,
+  \Cc{+0.95}, +0.43 (0.45, 0.21, 0.11).}
+\end{frame}
+
+\begin{frame}{Robust to leaving out any country, and to the weights}
+  \figslide{\rdir/robust_step3_loo.pdf}{Dropping one country (or all of Europe) at a time: the adult urban and poverty slopes keep
+  their sign in all 11 samples and are significant in 9--11. Weights (equal-unit, OLS unweighted) roughly halve them but
+  keep the sign; adding annual rain total $\times$ rank changes nothing.}
+\end{frame}
+
+\begin{frame}{But every gradient fails the placebo, and unit-specific trends remove them}
+  \figslide{\rdir/diag_vars_placebo.pdf}{Red: $t$ + $t-1$; grey: $t+1$ placebo. Current FE: placebo slopes half as large as the
+  effect or more (urban, 5--64: $-0.79$ at $t+1$ vs $-0.73$ at $t$). With unit-specific trends, all $\approx 0$ (largest:
+  poor, 5--64, +0.23, SE 0.15).}
+\end{frame}
+
+\begin{frame}{Why, and what is left}
+  \small
+  \begin{itemize}\setlength{\itemsep}{0.55em}
+    \item \textbf{Extreme days trend up}: +0.2 a year per decade within units ($t = 7.9$), from about 3.0 a year in the
+      1970s to 4.5 in the 2020s.
+    \item So \textbf{extreme days $\times$ rank carries a rural--urban time trend}, which lines up with slow differences in
+      mortality trends between rural and urban places (ageing, registration, health care), at every lag. The pooled
+      effect escapes this: the region-year FE absorb the shared trend.
+    \item \textbf{With unit-specific trends}, what is left points the expected way, but weakly: Model 0 urban +0.24
+      (SE 0.12) for 5--64; coastal +0.10 (0.07) for 65+.
+    \item \textbf{Open gaps in the controls}: drought enters linearly (dry side of SPI-12) and is not interacted with the
+      concepts in Model 0; admin-mean daily rain smooths the local downpours that drive urban flooding.
+  \end{itemize}
+\end{frame}
+
+% ---------------------------------------------------------------------
+\begin{frame}{Options for next steps (for discussion)}
+  \footnotesize
+  \renewcommand{\arraystretch}{1.25}
+  \begin{tabular}{@{}>{\raggedright\arraybackslash}p{2.9cm}>{\raggedright\arraybackslash}p{9.0cm}p{1.1cm}@{}}
+    \toprule
+    Option & What & Effort \\
+    \midrule
+    \Cc{A. Trend-robust annual spec} & Rerun the heterogeneity with unit trends (linear / quadratic), ADM1 $\times$ year
+      $\times$ rank-fifth FE, or detrended exposure; keep the $t+1$ placebo as a standard check. Registration-complete
+      countries only. & hours \\
+    \Cc{B. Monthly mortality} & Monthly deaths exist for 9 countries (Brazil, Botswana, Colombia, Costa Rica, Ecuador,
+      Korea, Peru, Philippines, Thailand; $\sim$9,600 units). Deaths in month $m$ on extreme days in $m$, $m-1$, with unit
+      $\times$ calendar-month and region $\times$ month FE: slow trends drop out. & days \\
+    \Cc{C. Better flood exposure} & Wettest grid cell / share of people above $X$ mm (local downpours), sub-daily rain
+      (ERA5 hourly), JRC flood maps (on disk) or flood-event data. Closer to urban flooding. & weeks \\
+    \Cc{D. Drought deck check} & Apply the same unit-trend and placebo check to the drought deck's headline rural result. &
+      hours \\
+    \bottomrule
+  \end{tabular}
+
+  \vspace{0.4em}\footnotesize
+  \textbf{For the group:} is a null effect on \emph{annual} deaths the result, or a reason to go monthly? Which hypothesis
+  first: urban flooding or poverty? Colombia/Ecuador rainfall values (Marine)?
+\end{frame}
+
+\end{document}

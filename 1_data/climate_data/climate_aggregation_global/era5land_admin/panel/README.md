@@ -7,7 +7,7 @@ overlap checks.
 This folder does not aggregate raw rasters or NetCDFs. The daily and annual
 admin climate files already exist before these scripts run.
 
-This folder has four separate parts:
+This folder has five separate parts:
 
 1. `00`-`02` add annual ERA5-Land precipitation and temperature to a copy of
    the old Carleton-style global mortality panel through 2010.
@@ -17,6 +17,10 @@ This folder has four separate parts:
    [1_data/panel_build](../../../../panel_build).
 4. `06` builds annual drought terms. [1_data/panel_build](../../../../panel_build)
    runs its functions on the panel's own admin units.
+5. `07` builds annual counts of locally extreme rain days (days above each
+   region's own percentile and return-level thresholds). Read by the
+   vulnerability-index pipeline (`2_analysis/index`, hazard `precip_rel`), not by
+   the panel build.
 
 Wind controls in the final panel come from
 [1_data/panel_build/scripts/2e_add_wind.R](../../../../panel_build/scripts/2e_add_wind.R).
@@ -240,4 +244,45 @@ Run from this folder:
 ```bash
 srun --account=cil --partition=cil --mem=48G \
   /project/cil/home_dirs/mdefranciosi/envs/mortality-rainfall-env/bin/Rscript 06_admin_drought_terms.R
+```
+
+## Locally Extreme Rain Days
+
+[07_daily_rain_extremes.R](07_daily_rain_extremes.R)
+
+Annual counts of locally extreme rain days per climate admin region and year,
+1950-2025, from the daily admin files (`prcp_pop_p1`, the population-weighted
+mean daily rain of the region; no grid cells). Thresholds are each region's own,
+from 1981-2010:
+
+```text
+days_gt_p95, _p99, _p999     days above the region's 95th / 99th / 99.9th
+                             percentile of daily rain (all days)
+  ..._f10, ..._f20           same, counting a day only if also above 10 / 20 mm
+days_gt_rl2, _rl5, _rl10     days above the region's 1-in-2 / 5 / 10-year daily
+                             rain (quantiles 0.5 / 0.8 / 0.9 of its annual maxima)
+prcp_total_mm                sum of daily rain (equals the panel's prcp_poly_1)
+```
+
+Counts are NA in years with a missing day. The folder list is
+`shapefiles_current.csv` (without RWA), as the panel uses. The combine step adds
+the panel `admin_code` the way `1_data/panel_build/climate_inputs.R` does (old-panel
+countries through the ERA5-Land crosswalk, new countries through
+`country_files.csv`) and checks the annual totals against the precip regression
+panel. It writes, in `ERA5-LAND-GLOBAL/combined/daily_rain_extremes/`:
+
+```text
+era5land_daily_rain_extremes_annual.csv       region x year (~130 MB)
+era5land_daily_rain_extremes_thresholds.csv   region: the thresholds
+era5land_daily_rain_extremes_coverage.csv     country x year: files read, regions
+```
+
+Per-country files go to `/scratch/midway3/$USER/vulnerability_index/daily_extremes/by_country/`.
+Needs R with data.table. Run from the repo root (one task per country, then the
+combine; Brazil is the largest, ~15 minutes and ~6 GB):
+
+```bash
+export RSCRIPT=/path/to/Rscript
+sbatch 1_data/climate_data/climate_aggregation_global/era5land_admin/jobs/panel/10_daily_rain_extremes_by_country.sbatch
+sbatch --dependency=afterok:<jobid> 1_data/climate_data/climate_aggregation_global/era5land_admin/jobs/panel/11_combine_daily_rain_extremes.sbatch
 ```

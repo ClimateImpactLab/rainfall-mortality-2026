@@ -45,4 +45,6 @@ JOBS=(
 )
 
 # This task's run: the script with its option string
-"${RSCRIPT}" 04_temp_interaction_regs.R ${JOBS[$SLURM_ARRAY_TASK_ID]}
+# Options given after the job file name are added to every task, for ex
+# sbatch --array=6 run_temp_interaction.sbatch --placebo=no
+"${RSCRIPT}" 04_temp_interaction_regs.R ${JOBS[$SLURM_ARRAY_TASK_ID]} "$@"

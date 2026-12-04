@@ -85,4 +85,6 @@ JOBS=(
 )
 
 # This task's run: the script with its option string
-"${RSCRIPT}" 02_heterogeneity_regs.R ${JOBS[$SLURM_ARRAY_TASK_ID]}
+# Options given after the job file name are added to every task, for ex
+# sbatch --array=0 run_global_annual.sbatch --placebo=no
+"${RSCRIPT}" 02_heterogeneity_regs.R ${JOBS[$SLURM_ARRAY_TASK_ID]} "$@"

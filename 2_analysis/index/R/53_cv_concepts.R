@@ -26,27 +26,27 @@ suppressPackageStartupMessages(library(fixest))
 setFixest_nthreads(1)
 set.seed(20261202)
 
-PANEL_FILE <- file.path("/project/cil/gcp/estimation/rainfall-mortality/mortality_data/annual",
-                        "panel_update/reg_panels/drought_het_panel.rds")
 OUT <- file.path(SCRATCH, "step5", "cv_subsets")
 dir.create(OUT, recursive = TRUE, showWarnings = FALSE)
-AGES <- c(`1` = "0-4", `2` = "5-64", `3` = "65+")
-WHEN <- c(t = "", `t-1` = "_lag1")
-POLY <- as.vector(outer(paste0("prcp_poly_", 1:3), WHEN, paste0))
-CONTROLS <- c("tavg_1", "tavg_2", POLY)
-K <- c("poor", "rural", "farming", "unirrigated", "hot")
+WHEN <- LAGS
+CONTROLS <- c(TEMPS, as.vector(outer(LAGGED_CONTROLS, WHEN, paste0)))
+BASE <- as.vector(outer(TREAT, WHEN, paste0))     # the treatment at t and t-1 (drought: D_t, D_t-1)
+K <- tolower(unique(VARS$concept[VARS$var %in% STEP4_VARS]))   # the step-4 concepts
 N_FOLDS <- 5; N_REP <- 20
+# A concept brings one column per treatment column: Tsum_c x r~_k (drought: one, Dsum x r~_k)
+Lcols <- function(k) paste0("L_", TREAT, "_", k)
+Pcols <- function(p) paste0("P_", TREAT, "_", p[1], "_", p[2])
 
 # ---------------------------------------------------------------------------
 # Candidate models: name, type, the concept terms used (columns of X besides D_t, D_l)
 # ---------------------------------------------------------------------------
 PAIRS <- combn(K, 2, simplify = FALSE)
 cand <- c(list(list(name = "none", type = "none", terms = character())),
-          map(K, \(k) list(name = k, type = "one concept", terms = paste0("L_", k))),
+          map(K, \(k) list(name = k, type = "one concept", terms = Lcols(k))),
           map(PAIRS, \(p) list(name = paste(p, collapse = " + "), type = "two, additive",
-                               terms = paste0("L_", p))),
+                               terms = c(Lcols(p[1]), Lcols(p[2])))),
           map(PAIRS, \(p) list(name = paste(p, collapse = " * "), type = "two + interaction",
-                               terms = c(paste0("L_", p), paste0("P_", p[1], "_", p[2])))))
+                               terms = c(Lcols(p[1]), Lcols(p[2]), Pcols(p)))))
 names(cand) <- map_chr(cand, "name")
 message(length(cand), " candidate models")
 
@@ -55,18 +55,20 @@ message(length(cand), " candidate models")
 # ---------------------------------------------------------------------------
 t0 <- Sys.time()
 ranks <- readRDS(file.path(SCRATCH, "indices_step4.rds")) |> filter(cut == "all") |>
-  transmute(admin_code, poor = c_poor, rural = c_rural, farming = c_farming,
-            unirrigated = c_unirrigated, hot = c_hot)
-panel <- readRDS(PANEL_FILE) |>
-  filter(if_all(all_of(c(paste0("spi12_dry", WHEN), CONTROLS)), \(x) !is.na(x)),
-         !is.na(deaths), population > 0) |>
+  select(admin_code, all_of(paste0("c_", K))) |>
+  rename_with(\(x) sub("^c_", "", x), -admin_code)
+panel <- load_panel(WHEN) |>
+  filter(!is.na(deaths), population > 0) |>
   inner_join(ranks, by = "admin_code") |>
-  mutate(m = 1e5 * deaths / population, agegroup = as.character(agegroup),
-         Dsum = spi12_dry + spi12_dry_lag1)
+  mutate(m = 1e5 * deaths / population, agegroup = as.character(agegroup))
 for (v in CONTROLS) panel[[v]] <- panel[[v]] / sd(panel[[v]])   # conditioning only (as 21_pooled_regression.R)
-for (k in K) panel[[paste0("L_", k)]] <- panel$Dsum * (panel[[k]] - 0.5)
-for (p in PAIRS) panel[[paste0("P_", p[1], "_", p[2])]] <- panel$Dsum * (panel[[p[1]]] - 0.5) * (panel[[p[2]]] - 0.5)
-XCOL <- c("D_t", "D_l", paste0("L_", K), map_chr(PAIRS, \(p) paste0("P_", p[1], "_", p[2])))
+st <- standardise_treat(panel); panel <- st$panel
+for (cc in TREAT) {
+  Tsum <- panel[[cc]] + panel[[paste0(cc, "_lag1")]]
+  for (k in K) panel[[paste0("L_", cc, "_", k)]] <- Tsum * (panel[[k]] - 0.5)
+  for (p in PAIRS) panel[[paste0("P_", cc, "_", p[1], "_", p[2])]] <- Tsum * (panel[[p[1]]] - 0.5) * (panel[[p[2]]] - 0.5)
+}
+XCOL <- c(BASE, unlist(map(K, Lcols)), unlist(map(PAIRS, Pcols)))
 message(nrow(panel), " rows (", round(difftime(Sys.time(), t0, units = "secs")), "s)")
 
 resid_on <- function(Y, C, w) { sw <- sqrt(w); (qr.resid(qr(C * sw), Y * sw)) / sw }
@@ -76,8 +78,7 @@ for (a in names(AGES)) {
   ta <- Sys.time()
   d <- filter(panel, agegroup == a)
   w <- d$population
-  M <- cbind(m = d$m, D_t = d$spi12_dry, D_l = d$spi12_dry_lag1, as.matrix(d[CONTROLS]),
-             as.matrix(d[setdiff(XCOL, c("D_t", "D_l"))]))
+  M <- cbind(m = d$m, as.matrix(d[BASE]), as.matrix(d[CONTROLS]), as.matrix(d[setdiff(XCOL, BASE)]))
   Md <- demean(M, f = data.frame(u = d$admin_code, cy = paste(d$iso, d$year), sy = paste(d$fe_adm1, d$year)),
                weights = w)
   R <- resid_on(Md[, c("m", XCOL)], Md[, CONTROLS], w)
@@ -103,7 +104,7 @@ for (a in names(AGES)) {
       Gf <- apply(Gc[idx, , , drop = FALSE], c(2, 3), sum); gf <- colSums(gc_[idx, , drop = FALSE]); yyf <- sum(yyc[idx])
       Gt <- Gall - Gf; gt <- gall - gf
       for (m in seq_along(cand)) {
-        J <- c("D_t", "D_l", cand[[m]]$terms)
+        J <- c(BASE, cand[[m]]$terms)
         th <- solve(Gt[J, J], gt[J])
         sse[r, f, m] <- yyf - 2 * sum(th * gf[J]) + as.numeric(t(th) %*% Gf[J, J] %*% th)
       }
@@ -116,7 +117,7 @@ for (a in names(AGES)) {
   best <- names(cand)[which.max(colMeans(gmat))]
   first <- table(factor(names(cand)[apply(gmat, 1, which.max)], names(cand))) / N_REP
   s <- tibble(age = AGES[[a]], model = names(cand), type = map_chr(cand, "type"),
-              n_terms = map_int(cand, \(x) length(x$terms)),
+              n_terms = map_int(cand, \(x) length(x$terms) %/% length(TREAT)),   # concept terms, not columns
               gain = colMeans(gmat), gain_sd_reps = apply(gmat, 2, sd),
               se_vs_none = map_dbl(names(cand), \(m) if (m == "none") 0 else se_vs(m, "none")),
               se_vs_best = map_dbl(names(cand), \(m) if (m == best) 0 else se_vs(m, best)),
@@ -134,24 +135,30 @@ for (a in names(AGES)) {
   mbar <- weighted.mean(d$m, w)
   for (rule in c("best", "1se")) {
     mod <- cand[[if (rule == "best") best else pick_1se]]
-    rhs <- c(CONTROLS, "spi12_dry", "spi12_dry_lag1", mod$terms)
+    rhs <- c(CONTROLS, BASE, mod$terms)
     fm <- feols(as.formula(paste("m ~", paste(rhs, collapse = " + "), "| admin_code + iso^year + fe_adm1^year")),
                 data = d, weights = ~population, cluster = ~adm1_code, notes = FALSE)
     b <- coef(fm); V <- vcov(fm)
-    # avg drought effect at the median unit = (beta_t + beta_t-1) / 2; gammas apply to both years, so
-    # the average-of-t-and-t-1 effect is (beta_t + beta_t-1)/2 + sum gamma r~ (same units as model 0)
-    nm <- c("spi12_dry", "spi12_dry_lag1", mod$terms)
-    A <- matrix(0, 1 + length(mod$terms), length(b), dimnames = list(c("D", mod$terms), names(b)))
-    A["D", c("spi12_dry", "spi12_dry_lag1")] <- 0.5
-    for (tm in mod$terms) A[tm, tm] <- 1
-    bb <- 100 * as.vector(A %*% b) / mbar; names(bb) <- rownames(A)
-    VV <- 1e4 * A %*% V %*% t(A) / mbar^2
-    saveRDS(list(age = AGES[[a]], rule = rule, model = mod$name, terms = mod$terms, b = bb, V = VV, mbar = mbar,
+    # Per summary: the effect at the median unit = the treatment combined over t and t-1
+    # (avg: (beta_t + beta_t-1)/2; sum: beta_t + beta_t-1); each concept term (gamma on Tsum, so it
+    # applies to both years: weight 1 for avg, 2 for sum), in % (100 x / mean rate)
+    gw <- if (LAG_COMBINE == "avg") 1 else 2
+    groups <- unique(sub(paste0("^(L|P)_(", paste(TREAT, collapse = "|"), ")_"), "\\1_", mod$terms))   # L_<k>, P_<k1>_<k2>
+    per_s <- map(names(SUMMARIES), \(sn) {
+      wv <- unname(SUMMARIES[[sn]]) / unname(st$sd)
+      A <- matrix(0, 1 + length(groups), length(b), dimnames = list(c("D", groups), names(b)))
+      A["D", BASE] <- rep(wv, length(WHEN)) * (if (LAG_COMBINE == "avg") 1 / length(WHEN) else 1)
+      for (g in groups) A[g, paste0(sub("_.*", "", g), "_", TREAT, sub("^(L|P)", "", g))] <- gw * wv
+      bb <- 100 * as.vector(A %*% b) / mbar; names(bb) <- rownames(A)
+      list(b = bb, V = 1e4 * A %*% V %*% t(A) / mbar^2)
+    }) |> set_names(names(SUMMARIES))
+    saveRDS(list(age = AGES[[a]], rule = rule, model = mod$name, terms = groups,
+                 b = per_s[[HEADLINE]]$b, V = per_s[[HEADLINE]]$V, summaries = per_s, mbar = mbar,
                  wr2 = r2(fm, "wr2"), n_obs = nobs(fm)),
             file.path(OUT, paste0("chosen_", AGES[[a]], "_", rule, ".rds")))
-    coefs[[paste(a, rule)]] <- tibble(age = AGES[[a]], rule = rule, model = mod$name, term = names(bb),
-                                      est = bb, se = sqrt(diag(VV)), p = 2 * pnorm(-abs(bb / sqrt(diag(VV)))),
-                                      wr2 = r2(fm, "wr2"), n_obs = nobs(fm), units = n_distinct(d$admin_code))
+    coefs[[paste(a, rule)]] <- imap(per_s, \(x, sn) tibble(age = AGES[[a]], rule = rule, model = mod$name, term = names(x$b), summary = sn,
+                                      est = x$b, se = sqrt(diag(x$V)), p = 2 * pnorm(-abs(x$b / sqrt(diag(x$V)))),
+                                      wr2 = r2(fm, "wr2"), n_obs = nobs(fm), units = n_distinct(d$admin_code))) |> bind_rows()
   }
   rm(d, R, X, Gc); invisible(gc())
 }

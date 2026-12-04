@@ -8,7 +8,7 @@
 #SBATCH --array=0-29%6
 #SBATCH --output=/scratch/midway3/%u/logs/%x-%A_%a.out
 
-# Step 4b: drought x index rank (5 indices x 2 cuts x linear/bins5/bins10 = 30 tasks). Needs 07_step4_index.
+# Step 4b: treatment x index rank (5 indices x 2 cuts x specs; array size: run_all.sh, default = drought). Needs 41_build_indices.
 # Submit from the repo root: sbatch 2_analysis/index/slurm/42_het_by_index.sbatch  (or run 2_analysis/index/slurm/run_all.sh)
 
 set -e
