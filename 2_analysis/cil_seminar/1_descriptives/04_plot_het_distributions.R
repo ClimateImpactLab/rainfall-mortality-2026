@@ -9,7 +9,7 @@
 #  - precip_het_panel.rds (extreme_precip/global_annual/01_build_panel.R):
 #    income, urban share, density, building cover, low-lying land (below 10 m,
 #    and less than 5 m above the nearest river, HAND), baseline rainfall,
-#    typical wettest day
+#    average yearly max daily precip
 #  - drought_het_panel.rds (drought/global_annual/01_build_heterogeneity_panel.R):
 #    cropland and irrigated share, rainfed area (SPAM 2005)
 # Output: het_distributions.pdf (see --out below)
@@ -54,7 +54,7 @@ VARS <- rbindlist(list(
   list("gdppc", "Income (GDP pc, US$)", "Both", TRUE, 1, FALSE),
   list("urban_share", "Urban share (%)", "Both", FALSE, 1, TRUE),
   list("baseline_prcp_mm", "Annual rainfall (mm)", "Both", TRUE, 1, FALSE),
-  list("wettest_day_mm", "Typical wettest day (mm)", "Extreme precipitation", TRUE, 1, FALSE),
+  list("wettest_day_mm", "Mean annual max day (mm)", "Extreme precipitation", TRUE, 1, FALSE),
   list("pop_density", "Density (people/km²)", "Extreme precipitation", TRUE, 1, FALSE),
   list("built_share_pop", "Building cover (%)", "Extreme precipitation", FALSE, 1, FALSE),
   list("share_pop_elev_lt_10m", "Population below 10 m (%)", "Extreme precipitation", FALSE, 100, TRUE),

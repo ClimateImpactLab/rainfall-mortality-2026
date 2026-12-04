@@ -45,7 +45,8 @@ OUT <- out_dir("extreme_precip")
 
 # The saved regs and the functions that read them live in the extreme precip folder, so run from there
 setwd("../../extreme_precip/global_annual")
-source("reg_functions.R")   # coef_weights(), wsum(), ages, ink, pooled_dir
+# Options, panel, groups and regression functions shared by this folder
+source("reg_functions.R")
 
 # The "main" FE set is called Carleton FE on the slides
 fe_names <- c(main = "Carleton FE", saturated = "saturated FE")
@@ -84,7 +85,7 @@ y_lab <- "% change in annual deaths"
 # -----------------------------------------------
 
 # Regs with only precip at t (03_regs.R --leads=0 --same_sample=yes), on the rows of the regs with t+1
-noplacebo <- function(fe) file.path(pooled_dir, "tests", sprintf("pooled_new_%s_noplacebo_samesample_coefs.rds", fe))
+noplacebo <- function(fe) file.path(pooled_dir, sprintf("pooled_new_%s_noplacebo_samesample_coefs.rds", fe))
 
 # Saturated FE, the 3 age groups side by side (main slide)
 d <- label_panels(curve(noplacebo("saturated"), "saturated"))

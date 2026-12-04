@@ -1,6 +1,6 @@
 # ===============================================================================
 # Map of the 3 nested profiles of poor, dense, urban and wet places
-# (profiles 2, 12 and 16 of 03_regs.R --groups=subsample --version=grid_density,
+# (profiles 2, 12 and 16 of 03_regs.R --groups=subsample --version=own_income,
 # shown as profiles 1, 2 and 3), on the admin units of the panel.
 # Profile 2 is the Wet Urban Poor profile.
 # Profile 3, the strictest, is darkest.  Zoomed boxes on every country with profile
@@ -79,7 +79,7 @@ NAMES = {"BRA": "Brazil", "CHL": "Chile", "CHN": "China", "COL": "Colombia", "CR
 
 # Each admin unit's strictest profile (they are nested)
 p = pd.read_csv(PROFILES)
-p = p[(p.version == "grid_density") & p.in_profile]
+p = p[(p.version == "own_income") & p.in_profile]
 level = {}
 for name, k in LEVELS.items():
     for code in p[p.profile == k].admin_code:

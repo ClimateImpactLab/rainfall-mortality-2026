@@ -21,7 +21,8 @@ library(ggplot2)
 source("../paths.R")
 OUT <- out_dir("extreme_precip")
 setwd("../../extreme_precip/global_annual")
-source("reg_functions.R")   # ages, subsample_dir
+# Options, panel, groups and regression functions shared by this folder
+source("reg_functions.R")
 
 PROFILES <- c("Profile 1" = 2, "Profile 2" = 12, "Profile 3" = 16)
 
@@ -44,7 +45,7 @@ read_one <- function(file, windows = "t") {
 
 checks <- bind_rows(lapply(names(PROFILES), function(nm) {
   p <- PROFILES[[nm]]
-  base <- sprintf("subsample_grid_density_p%d_saturated", p)
+  base <- sprintf("subsample_own_income_p%d_saturated", p)
   
   # A version with no result file is left out of the figure
   slides <- read_one(paste0(base, "_noplacebo_samesample"))

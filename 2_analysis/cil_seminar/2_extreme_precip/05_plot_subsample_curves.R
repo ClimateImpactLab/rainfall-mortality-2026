@@ -5,7 +5,7 @@
 # every other admin unit, for 3 nested profiles (loose, middle, strict), by
 # age group.
 # One reg per profile  (come from running 03_regs.R with parameters:
-# --groups=subsample --version=grid_density --leads=0 --same_sample=yes --fe=saturated) 
+# --groups=subsample --version=own_income --leads=0 --same_sample=yes --fe=saturated) 
 # the profile and the rest each with their own precip cubic.
 
 # Profiles (GDP per capita, Kummu 2000-2010, <= the median in all 3):
@@ -33,7 +33,8 @@ OUT <- out_dir("extreme_precip")
 
 # The saved regs and the functions that read them live in the extreme precip folder
 setwd("../../extreme_precip/global_annual")
-source("reg_functions.R")   # coef_weights(), wsum(), ages, subsample_dir
+# Options, panel, groups and regression functions shared by this folder
+source("reg_functions.R")
 
 # Extreme precip in dark blue, the rest in light purple
 COLS <- c("profile" = "#163A57", "all other admin units" = "#A98BD4")
@@ -47,7 +48,7 @@ MAX_MM <- 250
 # Effect of one day of x mm vs a 0 mm day at t, for the profile and the rest, 
 # every age group, from one saved reg (fe = saturated or main)
 curves <- function(p, label, fe) {
-  f <- readRDS(file.path(subsample_dir, sprintf("subsample_grid_density_p%d_%s_noplacebo_samesample_coefs.rds", p, fe)))[[1]]
+  f <- readRDS(file.path(subsample_dir, sprintf("subsample_own_income_p%d_%s_noplacebo_samesample_coefs.rds", p, fe)))[[1]]
   grid <- expand.grid(agegroup = names(ages), group = c("profile", "comparison"), x = seq(0, MAX_MM, by = 5),
                       stringsAsFactors = FALSE)
   sums <- t(mapply(function(a, g, x) wsum(f, coef_weights(paste(a, g, sep = "_"), x, "t")), grid$agegroup, grid$group, grid$x))
@@ -59,7 +60,7 @@ curves <- function(p, label, fe) {
 # Profile titles on the right, in their map colour, with loose / middle / strict below
 profile_label <- setNames(paste0(names(PROFILES), "\n", STRENGTH), names(PROFILES))
 for (fe in c("saturated", "main")) {
-  if (!all(file.exists(file.path(subsample_dir, sprintf("subsample_grid_density_p%d_%s_noplacebo_samesample_coefs.rds", PROFILES, fe))))) next
+  if (!all(file.exists(file.path(subsample_dir, sprintf("subsample_own_income_p%d_%s_noplacebo_samesample_coefs.rds", PROFILES, fe))))) next
   d <- do.call(rbind, Map(curves, PROFILES, names(PROFILES), fe))
   d$age <- factor(ages[d$agegroup], levels = ages)
   d$profile <- factor(profile_label[d$profile], levels = profile_label)
@@ -124,7 +125,7 @@ message("wrote subsample_curves_p2.pdf in ", OUT)
 # Each age group its own y scale
 POINT_MM <- c(100, 200, 250)
 pts <- do.call(rbind, Map(function(p, label) {
-  e <- read.csv(file.path(subsample_dir, sprintf("subsample_grid_density_p%d_saturated_noplacebo_samesample.csv", p)))
+  e <- read.csv(file.path(subsample_dir, sprintf("subsample_own_income_p%d_saturated_noplacebo_samesample.csv", p)))
   e <- e[e$window == "t" & e$day_mm %in% POINT_MM & e$group %in% c("profile", "comparison"), ]
   data.frame(agegroup = e$agegroup, group = e$group, day_mm = e$day_mm, est = e$est, se = e$se, profile = label)
 }, PROFILES, names(PROFILES)))

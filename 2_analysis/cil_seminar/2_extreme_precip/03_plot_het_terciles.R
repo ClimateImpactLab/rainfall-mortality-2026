@@ -8,8 +8,8 @@
 # Figures:
 #  - het_terciles_main.pdf: income, urban share, annual rainfall and HAND,
 #    saturated FE (main slide)
-#  - het_terciles_other.pdf: typical wettest day, population below 10 m,
-#    density, built-up share and travel time to care (appendix)
+#  - het_terciles_other.pdf: average yearly max daily precip, population below
+#    10 m, density, built-up share and travel time to care (appendix)
 #
 # Output: output/figures/cil_seminar/ in this repo, or the slides' Overleaf
 # clone with --out=overleaf.
@@ -39,14 +39,15 @@ OUT <- out_dir("extreme_precip")
 
 # The saved regs and the het var labels live in the extreme precip folder
 setwd("../../extreme_precip/global_annual")
-source("reg_functions.R")   # het_dir, vars (label, lowest and highest tercile names), ages
+# Options, panel, groups and regression functions shared by this folder
+source("reg_functions.R")
 
 # Extreme precip figures in dark blue
 ONE_COL <- "#163A57"
 
 # Short panel titles
 SHORT <- c(log_gdppc = "Income", urban_share = "Urban share", baseline_prcp_mm = "Annual rainfall",
-           hand_pop_lt_5m = "HAND", wettest_day_mm = "Wettest day",
+           hand_pop_lt_5m = "HAND", wettest_day_mm = "Mean annual max day",
            share_pop_elev_lt_10m = "Below 10 m", landslide_pop_high = "Landslide risk",
            pop_density = "Density", landscan_pop_density = "Density (LandScan)",
            built_share_pop = "Built-up", impervious_pct = "Impervious surface", tt_motor_min = "Time to care")

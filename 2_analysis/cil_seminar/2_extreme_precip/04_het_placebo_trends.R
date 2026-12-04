@@ -22,7 +22,7 @@
 # The .tex files are full tabulars, \input in a slide.
 #
 # Input: output/data/extreme_precip/global-annual/, from 03_regs.R and
-# 04_unit_trends_check.R in extreme_precip/global_annual.
+# checks/05_drift_checks.R (check 2) in extreme_precip/global_annual.
 #
 # Output: output/figures/cil_seminar/ in this repo, or the slides' Overleaf
 # clone with --out=overleaf.
@@ -139,7 +139,7 @@ write_tab(c("\\begin{tabular}{l cc cc}", "\\toprule",
 # Mortality drift by urban share tercile
 # ------------------------------------------
 
-# Poisson drift test of 04_unit_trends_check.R: % per decade, 
+# Poisson drift test of checks/05_drift_checks.R (check 2): % per decade, 
 # relative to them most urban tercile of the same country, all 3 age groups
 drift <- read.csv(file.path(RESULTS, "tables", "unit_trends_test.csv"))
 
