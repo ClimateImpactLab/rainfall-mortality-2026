@@ -27,7 +27,16 @@
 #include "../hydronet/TemperatureForcing.h"
 #include "../hydronet/NetCDFOutput.h"
 
-bool regenerate = false;
+const int originalFirstYear = 1950;
+const int originalFirstMonth = 1;
+const int finalYear = 2025;
+const int finalMonth = 12;
+
+const bool regenerate = false;
+const bool skipExistingOutput = true;
+
+std::filesystem::path outputDirectory =
+  "/project/cil/gcp/climate/ERA5-LAND-GLOBAL/processed/daily";
 
 std::filesystem::path datadir = "/home/jrising/flooding";
 
@@ -155,6 +164,112 @@ bool loadGeoTransform(TIFF* tiff, double gt[6]) {
     return false;
 }
 
+struct YearMonth {
+  int year;
+  int month;
+};
+
+bool isLeapYear(int year) {
+  return (year % 4 == 0 && year % 100 != 0) || year % 400 == 0;
+}
+
+unsigned daysInMonth(int year, int month) {
+  static const unsigned days[] =
+    {31,28,31,30,31,30,31,31,30,31,30,31};
+
+  return (month == 2 && isLeapYear(year)) ? 29 : days[month - 1];
+}
+
+void incrementMonth(YearMonth& ym) {
+  ++ym.month;
+  if (ym.month == 13) {
+    ym.month = 1;
+    ++ym.year;
+  }
+}
+
+std::filesystem::path hydroOutputPath(
+    const std::filesystem::path& directory,
+    int year, int month) {
+
+  std::ostringstream name;
+  name << "hydronet_" << year << "_"
+       << std::setw(2) << std::setfill('0') << month
+       << ".nc4";
+
+  return directory / name.str();
+}
+
+bool completedHydroOutputMonth(
+    const std::filesystem::path& directory,
+    int year, int month) {
+
+  std::filesystem::path path = hydroOutputPath(directory, year, month);
+
+  if (!std::filesystem::exists(path))
+    return false;
+
+  try {
+    netCDF::NcFile file(path.string(), netCDF::NcFile::read);
+
+    netCDF::NcVarAtt completeAtt = file.getAtt("hydronet_complete");
+    if (completeAtt.isNull())
+      return false;
+
+    int complete = 0;
+    completeAtt.getValues(&complete);
+
+    netCDF::NcVar river = file.getVar("river_m3_day");
+    netCDF::NcVar storage = file.getVar("stored_water_m3");
+
+    if (river.isNull() || storage.isNull())
+      return false;
+
+    std::vector<netCDF::NcDim> dims = river.getDims();
+
+    return complete == 1 &&
+      dims.size() == 3 &&
+      dims[0].getSize() == daysInMonth(year, month);
+
+  } catch (const netCDF::exceptions::NcException&) {
+    return false;
+  }
+}
+
+YearMonth firstIncompleteMonth(
+    const std::filesystem::path& directory,
+    YearMonth start,
+    YearMonth finalMonth) {
+
+  YearMonth current = start;
+
+  while (current.year < finalMonth.year ||
+         (current.year == finalMonth.year &&
+          current.month <= finalMonth.month)) {
+
+    if (!completedHydroOutputMonth(
+          directory, current.year, current.month)) {
+      return current;
+    }
+
+    incrementMonth(current);
+  }
+
+  // Everything is already complete.
+  return current;
+}
+
+unsigned daysBetweenMonths(YearMonth start, YearMonth end) {
+  unsigned total = 0;
+
+  while (start.year != end.year || start.month != end.month) {
+    total += daysInMonth(start.year, start.month);
+    incrementMonth(start);
+  }
+
+  return total;
+}
+
 int main(int argc, const char* argv[])
 {
   MPI_Init(NULL,NULL); {
@@ -247,6 +362,50 @@ int main(int argc, const char* argv[])
       // NetCDFHydroForcing forcing((datadir / "global_monthly_flow_1950.nc4").c_str(),
       // 				 "rainfall_flow", "tempmelt_flow", net);
 
+      YearMonth originalStart{originalFirstYear, originalFirstMonth};
+      YearMonth finalDate{finalYear, finalMonth};
+
+      YearMonth outputStart = originalStart;
+
+      if (skipExistingOutput) {
+	outputStart = firstIncompleteMonth(outputDirectory, originalStart, finalDate);
+      }
+
+      // Do nothing if all requested output already exists.
+      if (outputStart.year > finalYear ||
+	  (outputStart.year == finalYear &&
+	   outputStart.month > finalMonth)) {
+	std::cerr << "All requested Hydronet output already exists.\n";
+	MPI_Finalize();
+	return 0;
+      }
+
+      // Always start warm-up at January of the preceding year.
+      YearMonth forcingStart{
+	outputStart.year - 1,
+	1
+      };
+
+      // Do not start before the simulation's available forcing period.
+      if (forcingStart.year < originalFirstYear) {
+	forcingStart = originalStart;
+      }
+      
+      // Write every month from January of outputStart.year forward.
+      // This intentionally replaces any pre-existing partial months in that year.
+      outputStart.month = 1;
+
+      // Skip all days between forcingStart and that January.
+      unsigned warmupDays = daysBetweenMonths(forcingStart, outputStart);
+
+      std::cerr << "Warm-up: "
+		<< forcingStart.year << "-"
+		<< std::setw(2) << std::setfill('0') << forcingStart.month
+		<< " through "
+		<< outputStart.year - 1 << "-12"
+		<< "; replacing/writing output from "
+		<< outputStart.year << "-01.\n";
+
       MonthlyTemperatureHydroForcing forcing("/project/cil/gcp/climate/ERA5-LAND-GLOBAL/raw/daily/global/tp_total",
 					     "/project/cil/gcp/climate/ERA5-LAND-GLOBAL/raw/daily/global/tmin",
 					     "/project/cil/gcp/climate/ERA5-LAND-GLOBAL/raw/daily/global/tmax",
@@ -256,15 +415,15 @@ int main(int argc, const char* argv[])
 					     "tp_total",
 					     "tmin",
 					     "tmax",
-					     1963, 11, //1950, 1,
-					     2025, 12,
-					     net);
+					     forcingStart.year, forcingStart.month,
+					     finalYear, finalMonth, net);
 
       MonthlyHydroNetCDFOutput output(net,
 				      (datadir / "era5_lsm.nc").c_str(),
-				      "/project/cil/gcp/climate/ERA5-LAND-GLOBAL/processed/daily",
-				      1963, 11);
-				      //1950, 1);
+				      outputDirectory.string(),
+				      outputStart.year, outputStart.month);
+
+      SkipDaysHydroOutput output(realOutput, warmupDays);
 
       HydroRunner runner(net, forcing, forcing.days(), 4);
       runner.run(output);

@@ -46,6 +46,30 @@ struct HydroDailyOutput {
       const std::map<HydroNode*, double>& storage_m3_end_day) = 0;
 };
 
+class SkipDaysHydroOutput : public HydroDailyOutput {
+private:
+  HydroDailyOutput& inner;
+  unsigned daysToSkip;
+
+public:
+  SkipDaysHydroOutput(HydroDailyOutput& inner_, unsigned daysToSkip_)
+    : inner(inner_), daysToSkip(daysToSkip_) {}
+
+  virtual void writeDay(
+      unsigned day,
+      const std::map<HydroNode*, double>& river_m3_day,
+      const std::map<HydroOutputNode*, double>& output_m3_day,
+      const std::map<HydroNode*, double>& storage_m3_end_day) override {
+
+    if (day >= daysToSkip) {
+      inner.writeDay(day - daysToSkip,
+                     river_m3_day,
+                     output_m3_day,
+                     storage_m3_end_day);
+    }
+  }
+};
+
 class HydroRunner {
 private:
   static constexpr double secondsPerDay = 86400.0;

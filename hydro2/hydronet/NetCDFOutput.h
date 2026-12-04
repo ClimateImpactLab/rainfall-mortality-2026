@@ -712,6 +712,14 @@ public:
 
     if (!outputNodes.empty())
       outputFlowVar.putVar(outputStart, outputCount, outputFlowValues.data());
+
+    // A file exists as soon as it is opened, so explicitly mark it only
+    // once every daily record has been written.
+    if (localDay + 1 == currentMonthDays) {
+      int complete = 1;
+      output->putAtt("hydronet_complete", ncInt, complete);
+      output->sync();
+    }
   }
 };
 
