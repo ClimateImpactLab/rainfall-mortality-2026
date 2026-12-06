@@ -117,13 +117,13 @@ spec_caption <- paste(
 )
 
 y_axis_label <- if (outcome_model == "poisson") {
-  expression(atop(Delta~deathrate, "relative to 0 mm"))
+  "Change in log death rate\nrelative to 0 mm"
 } else {
   "Change in annual deaths per 100,000\nrelative to 0 mm"
 }
 
 heatmap_fill_label <- if (outcome_model == "poisson") {
-  expression(Delta~deathrate)
+  "Change in log death rate"
 } else {
   "Deaths per\n100,000"
 }

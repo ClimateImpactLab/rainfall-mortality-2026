@@ -89,3 +89,8 @@ output/data/flows/
 output/data/hydro/
 output/figures/hydro/
 hydro/diagnostics/output/
+
+# Private checks, never pushed
+output/data/carleton_placebo_check/
+output/data/temperature_placebo_check/
+2_analysis/misc/

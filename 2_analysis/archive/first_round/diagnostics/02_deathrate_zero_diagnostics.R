@@ -53,7 +53,7 @@ source("../../0_utils/paths.R") # DIR_REPO_RAINFALL_MORTALITY
 # `load_new_panel()` drops them when preparing the regression sample
 panel_path <- file.path(
   "/project/cil/gcp/estimation/rainfall-mortality",
-  "mortality_data", "panel_build", "combined_panel",
+  "mortality_data", "annual", "combined_panel",
   "new_mortality_panel.csv"
 )
 

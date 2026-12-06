@@ -119,7 +119,7 @@ retention <- read_csv(file.path(diag_dir, "clean_subsample_contrast_retention.cs
 age_labels <- c("1" = "0-4", "2" = "5-64", "3" = "65+")
 pal <- c("Comparison units" = "#8A5A44", "Mumbai-profile units" = "#0072B2")
 y_axis_label <- if (log_mort) {
-  expression(atop(Delta~deathrate, "relative to 0 mm"))
+  "Change in log death rate\nrelative to 0 mm"
 } else {
   "Change in annual deaths per 100,000\nrelative to 0 mm"
 }

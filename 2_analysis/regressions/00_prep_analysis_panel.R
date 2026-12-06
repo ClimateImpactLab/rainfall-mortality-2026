@@ -13,7 +13,7 @@
 #
 # Input:
 #   /project/cil/gcp/estimation/rainfall-mortality/mortality_data/
-#   panel_build/combined_panel/new_mortality_panel_urban.csv
+#   annual/combined_panel/new_mortality_panel_urban.csv
 #
 # ===========================================================================
 
@@ -33,7 +33,7 @@ library(glue)
 
 panel_urban_path <- paste0(
   "/project/cil/gcp/estimation/rainfall-mortality/mortality_data/",
-  "panel_build/combined_panel/new_mortality_panel_urban.csv"
+  "annual/combined_panel/new_mortality_panel_urban.csv"
 )
 
 
@@ -217,3 +217,7 @@ new_panel_specs <- tibble::tribble(
     "adm1_code^year^agegroup"
   ))
 )
+
+# Each spec's FE as one vector, for ex c("admin_code^agegroup", "adm0_code^year^agegroup"),
+# so fixest gets the FE terms and not a list
+new_panel_specs$fe <- lapply(new_panel_specs$fe, unlist)

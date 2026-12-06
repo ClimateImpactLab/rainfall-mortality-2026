@@ -119,7 +119,7 @@ spec_labels <- rf_main %>%
 
 # Default y-axis label, replaced below by the rainfall or temperature reference
 y_axis_label <- if (log_mort) {
-  expression(atop(Delta~deathrate, "relative to reference"))
+  "Change in log death rate\nrelative to reference"
 } else {
   "Change in annual deaths per 100,000\nrelative to reference"
 }
@@ -287,7 +287,7 @@ if (response %in% c("precip", "both")) {
     precip_rf,
     xlab = "Daily precipitation (mm)",
     ylab = if (log_mort) {
-      expression(atop(Delta~deathrate, "relative to 0 mm"))
+      "Change in log death rate\nrelative to 0 mm"
     } else {
       "Change in annual deaths per 100,000\nrelative to 0 mm"
     },
@@ -304,7 +304,7 @@ if (response %in% c("precip", "both")) {
     x_label = "mm",
     file_stub = paste("precip_selected_effects", run_id, sep = "_"),
     ylab = if (log_mort) {
-      expression(atop(Delta~deathrate, "relative to 0 mm"))
+      "Change in log death rate\nrelative to 0 mm"
     } else {
       "Change in annual deaths per 100,000\nrelative to 0 mm"
     },
@@ -327,7 +327,7 @@ if (response %in% c("temp", "both")) {
     temp_rf,
     xlab = "Daily average temperature (C)",
     ylab = if (log_mort) {
-      expression(atop(Delta~deathrate, "relative to 27 C"))
+      "Change in log death rate\nrelative to 27 C"
     } else {
       "Change in annual deaths per 100,000\nrelative to 27 C"
     },
@@ -344,7 +344,7 @@ if (response %in% c("temp", "both")) {
     x_label = "C",
     file_stub = paste("temperature_selected_effects", run_id, sep = "_"),
     ylab = if (log_mort) {
-      expression(atop(Delta~deathrate, "relative to 27 C"))
+      "Change in log death rate\nrelative to 27 C"
     } else {
       "Change in annual deaths per 100,000\nrelative to 27 C"
     },

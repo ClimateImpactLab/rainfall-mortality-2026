@@ -38,7 +38,7 @@ The admin-year rain/wind variables used by the regressions are now added during
 the panel build:
 
 ```text
-1_data/panel_build/scripts/07d_add_daily_rain_wind_overlap.R
+1_data/panel_build/scripts/2f_add_rain_wind_overlap.R
 ```
 
 ### 02_annual_overlap_check.R
@@ -116,7 +116,7 @@ When knitted from RStudio, the HTML is written next to the R Markdown file:
 
 ### Mortality panel
 ```text
-/project/cil/gcp/estimation/rainfall-mortality/mortality_data/panel_build/combined_panel/new_mortality_panel_urban.csv
+/project/cil/gcp/estimation/rainfall-mortality/mortality_data/annual/combined_panel/new_mortality_panel_urban.csv
 ```
 
 ### Annual rain and wind inputs

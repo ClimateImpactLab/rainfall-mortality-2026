@@ -3,9 +3,9 @@
 Self-contained side studies that sit outside the main multi-country pipeline in
 `2_analysis/`.
 
-`2_analysis/` is organised by **stage** — `regressions/` produces coefficients,
-`figures/` turns them into plots, `diagnostics/` checks the panel. The studies
-here are organised by **question**: each script runs its own regressions, draws
+`2_analysis/` is organised by hazard (extreme precipitation, drought, flow), with
+one folder per hazard running the whole multi-country analysis. The studies
+here are smaller and organised by **question**: each script runs its own regressions, draws
 its own figures and writes its own tables end to end, and each backs one slide
 deck in `output/slides/`. They are validation and exploration rather than steps
 in the main pipeline, so they live here instead.
@@ -17,6 +17,8 @@ phl/                  Philippines municipality-level rainfall & temperature
                       response functions, and the heterogeneity margins
                       -> output/slides/phl_rainfall_mortality.tex
                       -> output/slides/heterogeneity_methodology.tex
+                      cluster/: the PHL death records aggregated on RCC, by
+                      municipality x year x cause and municipality x day
 
 wind_tc_validation/   Young-Hsiang tropical-cyclone mortality regressions with
                       ERA5-Land wind: replication, head-to-head, diagnostics
