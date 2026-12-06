@@ -118,6 +118,13 @@ ghsl_density_file <- file.path(pop_density_dir, "ghsl_density.csv")
 # Cropland, irrigation and SPAM (one folder per source, then per country)
 ag_land_dir <- het_dir
 
+# HAND, impervious surface, landslide susceptibility and travel time to care
+# (one CSV per boundary source, or per shard)
+hand_dir <- file.path(het_dir, "elevation_data/hand/output")
+impervious_dir <- file.path(het_dir, "impervious")
+landslide_dir <- file.path(het_dir, "landslide")
+travel_time_dir <- file.path(het_dir, "travel_time")
+
 # -------------------------
 # Make the output folders
 # -------------------------

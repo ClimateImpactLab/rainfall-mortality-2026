@@ -271,7 +271,10 @@ numeric_vars <- c(
   # GHSL urban and built-up vars
   "year_5s", "ghsl_population", "settlement_type", "urban_share",
   "city_population", "city_share", "town_population", "town_share",
-  "built_share_pop", "built_share_area"
+  "built_share_pop", "built_share_area",
+  # HAND, impervious surface, landslide susceptibility and travel time (3g)
+  "hand_pop_lt_5m", "hand_pop_lt_10m", "hand_pop_lt_20m", "impervious_pct", "impervious_coverage",
+  "landslide_pop_high", "tt_motor_min", "tt_walk_min"
 )
 
 # Shorter names used only in the Stata files, new name = full name

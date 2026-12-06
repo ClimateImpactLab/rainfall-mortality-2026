@@ -43,6 +43,7 @@ $R scripts/3c_add_urban.R
 $R scripts/3d_add_elevation.R
 $R scripts/3e_add_pop_density.R
 $R scripts/3f_add_ag_land.R
+$R scripts/3g_add_hand_extra_dims.R
 
 # 4. Check and export
 $R scripts/4a_check_panel.R

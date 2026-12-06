@@ -26,7 +26,7 @@ The current build saves three datasets, each starting from the one before:
 |---|---|---|
 | `01_panel_mortality.csv` | mortality, population and admin IDs | 1a-1c |
 | `02_panel_climate.csv` | 01 plus climate, drought and their t-1 and t+1 | 2a-2g |
-| `03_panel_full.csv` | 02 plus income and the other het vars | 3a-3f |
+| `03_panel_full.csv` | 02 plus income and the other het vars | 3a-3g |
 
 Each stage reads the previous dataset and writes only its own, so rerunning from 2a or 3a starts
 again from a finished file.
@@ -129,6 +129,7 @@ and Isla de Pascua (`5_330`).
 | [3d_add_elevation.R](scripts/3d_add_elevation.R) | FABDEM elevation: median by area and by population, share of land below 10 m and of people below 5, 10 and 20 m |
 | [3e_add_pop_density.R](scripts/3e_add_pop_density.R) | panel, LandScan 2011 and GHSL 2010 pop density |
 | [3f_add_ag_land.R](scripts/3f_add_ag_land.R) | cropland share and irrigated share of cropland (EarthStat and HID, 2000), irrigated share of harvested area and rainfed harvested area over land (SPAM 2005) |
+| [3g_add_hand_extra_dims.R](scripts/3g_add_hand_extra_dims.R) | HAND (share of people less than 5, 10 and 20 m above the nearest river), impervious surface (GMIS 2010), landslide susceptibility (NASA) and travel time to care by car and on foot (Weiss et al. 2020) |
 
 **Carleton income (3a)**, from `income_data/carleton/output/current_2026_11_15_v2/`: Carleton
 through 2014, then PWT 11 national growth, in constant 2005 PPP dollars.

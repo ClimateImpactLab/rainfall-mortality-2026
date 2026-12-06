@@ -25,7 +25,6 @@ build_dir <- getwd()
 source(file.path(build_dir, "paths.R"))
 source(file.path(build_dir, "checks.R"))
 source(file.path(build_dir, "climate_inputs.R"))
-l
 # Load the drought functions of 06 panel script in climate aggregation pipeline
 # (its own old-panel file isn't built when loaded this way)
 source(file.path(repo_dir, "1_data/climate_data/climate_aggregation_global/era5land_admin/panel/06_admin_drought_terms.R"))
