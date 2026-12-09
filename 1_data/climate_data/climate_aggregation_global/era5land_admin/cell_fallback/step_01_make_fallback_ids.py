@@ -42,19 +42,19 @@ CAN_MORTALITY_REQUIRED = [
 
 # Brazil has four nearby coastal cases. These units have weights on cells
 # masked by the ERA5-Land land mask, with valid cells 0.1 to 0.2 degrees away.
-BRA_NEARBY = [
-    "BRA_032_05_0395",
-    "BRA_032_05_0443",
-    "BRA_032_21_4018",
-    "BRA_032_25_4971",
+BRA_OLD_NEARBY = [
+    "BRA_OLD_032_05_0395",
+    "BRA_OLD_032_05_0443",
+    "BRA_OLD_032_21_4018",
+    "BRA_OLD_032_25_4971",
 ]
 
 # Stable Brazil units with weights on cells masked by ERA5-Land.
-BRA_STABLE_MISSING = [
-    "BRA_STABLE_260545",  # Fernando de Noronha
-    "BRA_STABLE_291610",  # Itaparica
-    "BRA_STABLE_291992",  # Madre de Deus
-    "BRA_STABLE_431033",  # Imbé
+BRA_MISSING = [
+    "BRA_260545",  # Fernando de Noronha
+    "BRA_291610",  # Itaparica
+    "BRA_291992",  # Madre de Deus
+    "BRA_431033",  # Imbé
 ]
 
 # Chile uses nearby cells for two Chiloé island communes
@@ -147,7 +147,7 @@ def write_csv(name, frame):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "--country", choices=("BRA", "BRA_STABLE", "CAN", "CHL", "IND", "PHL", "USA"),
+        "--country", choices=("BRA_OLD", "BRA", "CAN", "CHL", "IND", "PHL", "USA"),
         help="Write only this country's lists; omit to write all reviewed lists",
     )
     args = parser.parse_args()
@@ -157,8 +157,8 @@ def main():
     # can include units too far from a valid cell, step 02 decides on distance.
     outputs = [
         ("CAN", "can_mortality_required.csv", with_names(CAN_MORTALITY_REQUIRED)),
-        ("BRA", "bra_global_nearby.csv", id_only(BRA_NEARBY)),
-        ("BRA_STABLE", "bra_stable_missing.csv", id_only(BRA_STABLE_MISSING)),
+        ("BRA_OLD", "bra_old_global_nearby.csv", id_only(BRA_OLD_NEARBY)),
+        ("BRA", "bra_missing.csv", id_only(BRA_MISSING)),
         ("IND", "ind_nearby_supported.csv", with_names(IND_NEARBY_SUPPORTED)),
         ("PHL", "phl_within_0p5_degrees.csv", with_names(PHL_WITHIN_0P5_DEGREES)),
         ("CHL", "chl_mortality_required.csv", with_names(CHL_MORTALITY_REQUIRED)),

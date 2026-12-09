@@ -33,7 +33,7 @@ PYTHON=/project/cil/home_dirs/mdefranciosi/envs/era5land/bin/python
 
 # Slurm uses this index to pick one country from the list.
 COUNTRIES=(
-  ARG AUS BRA_STABLE BWA CAN CHL CHN COL CPV CRI ECU
+  ARG AUS BRA BWA CAN CHL CHN COL CPV CRI ECU
   EU FRA IND JPN KOR MEX PER PHL RWA THA USA
 )
 COUNTRY=${COUNTRIES[$SLURM_ARRAY_TASK_ID]}

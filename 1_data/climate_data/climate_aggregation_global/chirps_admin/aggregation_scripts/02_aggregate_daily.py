@@ -169,7 +169,9 @@ def nearest_valid_cells(variable, flat_indices, grid, max_radius=20):
     # Some tiny coastal/island polygons get weights on CHIRPS cells that are
     # masked in the raw precipitation file.
     # Search outward in CHIRPS grid-cell distance and use the nearest finite
-    # cell within the country-specific radius.
+    # cell within the country-specific radius (10 cells, 0.5 degrees, as for
+    # ERA5-Land). Past that, the cell stays missing: rainfall that far away
+    # says little about the unit.
     first_day = np.ma.asarray(variable[0])
     finite = np.isfinite(np.ma.filled(first_day, np.nan))
     n_lon = len(grid.longitude)
@@ -197,8 +199,8 @@ def nearest_valid_cells(variable, flat_indices, grid, max_radius=20):
             best = rows[pick] * n_lon + columns[pick]
             best_distance = float(distance[pick])
             break
-        require(best is not None, f"No finite CHIRPS neighbor within {max_radius} cells")
-        fallback[int(flat)] = (int(best), best_distance)
+        if best is not None:
+            fallback[int(flat)] = (int(best), best_distance)
     return fallback
 
 

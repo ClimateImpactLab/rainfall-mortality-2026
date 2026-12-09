@@ -1,240 +1,105 @@
 # CHIRPS Admin Aggregation
 
-The scripts in this folder aggregate CHIRPS daily precipitation to the mortality
-panel admin units.
+Daily CHIRPS precip averaged to the admin units of the mortality panel, as a second precip source
+next to ERA5-Land. CHIRPS is on a 0.05-degree grid.
 
-CHIRPS is used as another precipitation source for sensitivity checks.
-Daily CHIRPS files are on a 0.05-degree longitude/latitude grid.
+2 things specific to CHIRPS:
 
-Two CHIRPS details matter for this folder:
+- It covers 50S to 50N only. A unit with any population or land outside that band gets missing
+  precip, even if most of it is inside (`coverage_status = outside_chirps` in the admin summary).
+  For ex in France, Nord (0.1% of its population inside the band) and Somme (66%) are both missing.
+- Some coastal or island cells have no value in the raw file (see Small Cells below).
 
-- CHIRPS covers 50S to 50N only. A unit with any population or land area
-  outside that band gets missing precipitation, even if most of it is inside
-  (coverage_status = outside_chirps in the admin summary). For ex Nord in
-  France has 0.1% of its population inside the band and Somme 66%, both are
-  missing.
-- A few small coastal or island polygons have CHIRPS weights, but the assigned
-  precipitation cell is masked in the raw CHIRPS file. Those cases are listed in
-  [shapefiles_chirps.csv](shapefiles_chirps.csv).
-
-Precipitation powers are calculated at the CHIRPS grid-cell level before admin
-averaging:
+As for ERA5-Land, precip powers are taken in each cell before averaging over the unit:
 
 ```text
-daily grid-cell precip -> precip, precip^2, ..., precip^5 -> admin average
+daily cell precip -> precip, precip^2, ..., precip^5 -> admin average
 ```
 
-This keeps rainfall extremes and nonlinearities inside the admin unit before
-values are averaged to the admin level.
+So the heavy-rain cells keep their weight in the nonlinear terms.
 
-## Raw Data
+## Inputs And Outputs
 
-```text
-/project/cil/gcp/climate/CHIRPS/Raw_NetCDF_p05deg_by_p05deg/PRCP
-```
+| | path |
+|---|---|
+| raw CHIRPS, daily | `/project/cil/gcp/climate/CHIRPS/Raw_NetCDF_p05deg_by_p05deg/PRCP` |
+| LandScan 2011, population weights | `/project/cil/battuta_shares/gcp/social/sources/Landscan2011/RasterGISbinary/lspop2011.flt` |
+| GPW 2010 land area points, area weights | `/project/cil/gcp/temp_data/gpw_2010_land_area_points` |
+| weights | `climate_data/weights/landscan2011/CHIRPS/<COUNTRY>/` |
+| precip, one file per year | `climate_data/CHIRPS/<COUNTRY>/daily/`, `monthly/`, `annual/` |
 
-## Output Location
-
-Generated files are written outside the repo:
-
-```text
-/project/cil/gcp/estimation/rainfall-mortality/climate_data
-```
-
-Country-year precipitation files:
-
-```text
-CHIRPS/<COUNTRY>/daily/
-CHIRPS/<COUNTRY>/monthly/
-CHIRPS/<COUNTRY>/annual/
-```
-
-Admin-to-CHIRPS weights:
-
-```text
-weights/landscan2011/CHIRPS/<COUNTRY>/
-```
-
-Keep large outputs outside the repo.
+`climate_data` is `/project/cil/gcp/estimation/rainfall-mortality/climate_data`.
 
 ## Scripts
 
-```text
-shapefiles_chirps.csv
-settings.py
-common.py
-aggregation_scripts/
-jobs/
-```
+| file | what it does |
+|---|---|
+| [shapefiles_chirps.csv](shapefiles_chirps.csv) | one row per country map: shapefile, ID and name columns, ID widths, output subfolder, small-cell rules |
+| [settings.py](settings.py) | reads that list, sets the years (1981-2025 for every country) and the paths |
+| [common.py](common.py) | ID handling, shapefile and CHIRPS grid reading. Drops the BARMM zones for PHL and cuts Tierra del Fuego for ARG |
+| [aggregation_scripts/01_make_weights.py](aggregation_scripts/01_make_weights.py) | weights of each CHIRPS cell in each admin unit: population (LandScan 2011) and area (GPW 2010 land area points), the same every year |
+| [aggregation_scripts/02_aggregate_daily.py](aggregation_scripts/02_aggregate_daily.py) | daily CHIRPS to daily, monthly and annual files by admin unit |
+| [aggregation_scripts/03_check_outputs.py](aggregation_scripts/03_check_outputs.py) | checks inputs, weights, rows, columns and missing annual precip |
 
-[shapefiles_chirps.csv](shapefiles_chirps.csv) has one row per country: the
-shapefile, admin ID and name columns, ID widths, output subfolder and the
-CHIRPS small-cell rules.
-
-[settings.py](settings.py) reads that CSV and sets the years (1981-2025 for
-every country) and the input and output paths.
-
-[common.py](common.py) defines checks, CSV writing, admin ID handling,
-shapefile reading, and CHIRPS grid reading. It drops the BARMM zones for PHL
-and clips Tierra del Fuego for ARG.
-
-[aggregation_scripts/01_make_weights.py](aggregation_scripts/01_make_weights.py)
-builds fixed admin-to-CHIRPS-cell weights. Population weights use LandScan
-2011. Area weights use GPW 2010 land-area points, not GPW population. These
-weights are reused for all years.
-
-GPW stands for Gridded Population of the World. Here we use its land-area data,
-not its population data. In this repo, the GPW land-area data are stored as a
-parquet point table. Each point is the center of a small GPW grid cell, and
-`land_area` is the land area represented by that cell. The point location assigns
-land area to an admin polygon and to a CHIRPS grid cell. The script then sums
-land area by admin unit and CHIRPS cell and normalizes those totals into area
-weights.
-
-LandScan 2011 population raster:
-
-```text
-/project/cil/battuta_shares/gcp/social/sources/Landscan2011/RasterGISbinary/lspop2011.flt
-```
-
-GPW land-area point table:
-
-```text
-/project/cil/gcp/temp_data/gpw_2010_land_area_points
-```
-
-[aggregation_scripts/02_aggregate_daily.py](aggregation_scripts/02_aggregate_daily.py)
-reads daily CHIRPS precipitation and writes daily, monthly, and annual admin
-files.
-
-[aggregation_scripts/03_check_outputs.py](aggregation_scripts/03_check_outputs.py)
-checks source files, weights, row counts, columns, and annual non-missing
-precipitation.
-
-The matching sbatch files are in [jobs/](jobs/).
+The jobs are in [jobs/](jobs/). GPW is only used for land area here: each point is a GPW cell centre
+with the land area of that cell.
 
 ## Countries
 
+Every ERA5-Land country except Canada, most of its census divisions being north of 50N:
+
 ```text
-ARG AUS BRA_STABLE BWA CHL CHN COL CPV CRI ECU EU FRA IND JPN KOR MEX PER PHL RWA THA USA
+ARG AUS BRA BWA CHL CHN COL CPV CRI ECU EU FRA IND JPN KOR MEX PER PHL RWA THA USA
 ```
 
-Every ERA5-Land country except CAN (most census divisions are north of 50N).
+A unit with any part outside 50S-50N has no CHIRPS:
 
-Countries cut by the 50S/50N edge:
+- ARG: Tierra del Fuego and Santa Cruz
+- CHL: 10 comunas in Magallanes
+- CHN: 14 counties in the far north
+- FRA: 6 northern departments
+- USA: Alaska
+- EU: 151 regions (UK, Ireland, Netherlands, Nordic and Baltic countries, most of Germany and Poland,
+  the north of France, Belgium, Luxembourg and Czechia)
 
-- ARG: Tierra del Fuego (province 94) and Santa Cruz
-- CHL: 9 comunas in Magallanes are outside, 1 partly
-- CHN: 9 counties in the far north are outside, 5 partly
-- FRA: 1 department is outside, 5 partly
-- USA: Alaska is outside
-- EU: 169 NUTS2 regions fully inside, 27 partly (northern France, Belgium,
-  Luxembourg, Germany, Czechia, Poland), 124 outside (UK, Ireland, Netherlands,
-  Nordic and Baltic countries, most of Germany and Poland)
+COL, ECU, PER, PHL and THA, rerun on new boundaries, write to a `current_boundaries` subfolder.
 
-Countries with changed boundaries (COL, ECU, PER, PHL, THA) write to a
-current_boundaries subfolder.
+## Small Cells
 
-## Small-Cell Rules
+2 separate cases:
 
-CHIRPS has two separate small-cell issues.
+- Small units with no CHIRPS cell centre inside: we use the cell that contains a point inside the
+  unit (`uncovered_cell_rule = nearest_grid_cell`, BRA and CRI).
+- Coastal or island cells with no value in the raw file: we copy the nearest cell with a value, up
+  to 10 cells away (0.5 degrees, about 55 km, as for ERA5-Land), for BRA, COL and PHL
+  (`masked_cell_rule = nearest_valid_cell`). Past that the cell stays missing, rainfall that far
+  away says little about the unit. A unit with no cell left is missing, so Fernando de Noronha,
+  San Andres, Providencia and Kalayaan have no CHIRPS, as in ERA5-Land.
 
-Some small polygons contain no CHIRPS grid-cell center. For countries with
-`uncovered_cell_rule="nearest_grid_cell"`,
-[01_make_weights.py](aggregation_scripts/01_make_weights.py) uses the CHIRPS
-cell containing a representative point inside the polygon.
+## Run
 
-Some coastal or island polygons have weights, but the assigned CHIRPS
-precipitation cells are masked in the raw file. For countries with
-`masked_cell_rule="nearest_valid_cell"`,
-[02_aggregate_daily.py](aggregation_scripts/02_aggregate_daily.py) copies
-values from a nearby finite CHIRPS cell within the country-specific radius.
-
-## Usual Run Order
-
-The commands below use Colombia as an example. Replace `COL` and the year range
-with the country and years you need.
-
-Submit jobs from the climate aggregation folder:
+From `climate_aggregation_global/`, with Colombia as an example:
 
 ```bash
 cd /path/to/rainfall-mortality-2026/1_data/climate_data/climate_aggregation_global
+
+weights_job=$(sbatch --parsable --array=0-19 chirps_admin/jobs/01_weights.sbatch COL 20)
+sbatch --dependency=afterok:"$weights_job" chirps_admin/jobs/01_combine_weights.sbatch COL 20
+
+sbatch --array=1981-2025 chirps_admin/jobs/02_daily.sbatch COL --overwrite
 ```
 
-Build weights:
+The weights work as for ERA5-Land: the admin units split in chunks to speed up the process, then
+one job combines them and checks the country. `--parsable` keeps the number of the chunk job, and
+`--dependency=afterok` makes the combine job wait until all the chunks are done. The year array
+writes the daily, monthly and annual files of each year and checks them. Without `--overwrite`, the
+combine job and the year array keep the files already on disk, so we add it when rerunning a country.
 
-The weight job has two steps.
-
-First, split the country's shapefile into chunks and build weights for each
-chunk. These are chunks of admin polygons, not years. For this Colombia example,
-`20` means the Colombia admin units are split into 20 chunks, and `%6` means at
-most 6 chunks run at the same time.
-
-```bash
-sbatch --array=0-19%6 chirps_admin/jobs/01_weights.sbatch COL 20
-```
-
-After those 20 chunks finish, combine them into the final weight files (add
---overwrite after the chunk count to rebuild existing final weights):
-
-```bash
-sbatch chirps_admin/jobs/01_combine_weights.sbatch COL 20
-```
-
-The combine job writes the final weight file and admin summary, then runs the
-country-level check.
-
-Aggregate daily, monthly, and annual precipitation files:
-
-```bash
-sbatch --array=1981-2025%6 chirps_admin/jobs/02_daily.sbatch COL
-```
-
-This array is split by years. Each task writes one country-year of daily,
-monthly, and annual precipitation, then runs the country-year check.
-
-### Current-boundary run
-
-Weight chunks per country (more chunks for countries with many units):
-
-```bash
-sbatch --array=0-1%6   chirps_admin/jobs/01_weights.sbatch ARG 2
-sbatch --array=0-39%6  chirps_admin/jobs/01_weights.sbatch BRA_STABLE 40
-sbatch --array=0-4%6   chirps_admin/jobs/01_weights.sbatch BWA 5
-sbatch --array=0-4%6   chirps_admin/jobs/01_weights.sbatch CHL 5
-sbatch --array=0-29%6  chirps_admin/jobs/01_weights.sbatch CHN 30
-sbatch --array=0-9%6   chirps_admin/jobs/01_weights.sbatch COL 10
-sbatch --array=0       chirps_admin/jobs/01_weights.sbatch CPV 1
-sbatch --array=0-4%6   chirps_admin/jobs/01_weights.sbatch CRI 5
-sbatch --array=0-2%6   chirps_admin/jobs/01_weights.sbatch ECU 3
-sbatch --array=0-9%6   chirps_admin/jobs/01_weights.sbatch EU 10
-sbatch --array=0-2%6   chirps_admin/jobs/01_weights.sbatch FRA 3
-sbatch --array=0-2%6   chirps_admin/jobs/01_weights.sbatch PER 3
-sbatch --array=0-9%6   chirps_admin/jobs/01_weights.sbatch PHL 10
-sbatch --array=0       chirps_admin/jobs/01_weights.sbatch RWA 1
-sbatch --array=0-2%6   chirps_admin/jobs/01_weights.sbatch THA 3
-sbatch --array=0-29%6  chirps_admin/jobs/01_weights.sbatch USA 30
-```
-
-Then one combine job per country with the same chunk count, for ex
-`sbatch chirps_admin/jobs/01_combine_weights.sbatch USA 30`, and one year array
-per country, for ex
-`sbatch --array=1981-2025%6 chirps_admin/jobs/02_daily.sbatch USA`.
-
-AUS, IND, JPN, KOR and MEX keep their earlier weights, so they only need the
-year array. Years already on disk are skipped.
-
-Check one country-year:
+To check one country-year again:
 
 ```bash
 /project/cil/home_dirs/mdefranciosi/envs/era5land/bin/python \
-  chirps_admin/aggregation_scripts/03_check_outputs.py \
-  --country COL --year 2000
+  chirps_admin/aggregation_scripts/03_check_outputs.py --country COL --year 2000
 ```
 
-Slurm logs go under:
-
-```text
-logs/chirps_admin/<COUNTRY>/
-logs/chirps_admin/<COUNTRY>/weights/
-```
+The logs go in `logs/chirps_admin/<COUNTRY>/` (weights in `weights/`), and we git ignore them.

@@ -112,15 +112,16 @@ def panel_lookup(panel, iso=None, adm1=None, adm2=None):
 
 
 def direct_ids(spec, row):
-    if spec.code in {"BRA", "FRA", "USA"}:
-        # Brazil, France, and the US already carry historical ADM1/ADM2 IDs.
+    if spec.code in {"BRA_OLD", "USA"}:
+        # The old Brazil map and the US already carry historical ADM1/ADM2 IDs.
         # Alaska has historical county merges in the old panel.
         if spec.code == "USA" and row["ID_1"] == "02":
             if row["ID_2"] in {"013", "016"}:
                 return "USA", "02", "010"
             if row["ID_2"] == "158":
                 return "USA", "02", "270"
-        return spec.code, row["ID_1"], row["ID_2"]
+        iso = "BRA" if spec.code == "BRA_OLD" else spec.code
+        return iso, row["ID_1"], row["ID_2"]
     if spec.code == "CHL":
         # Chile admin files already contain the old-panel adm1_id / adm2_id.
         return "CHL", row["adm1_id"], row["adm2_id"]
@@ -130,9 +131,6 @@ def direct_ids(spec, row):
     if spec.code == "JPN":
         # Japan is prefecture-level in the old panel.
         return "JPN", row["ID_1"], ""
-    if spec.code == "MEX":
-        # Mexico's GEOID is the old-panel ADM2 identifier.
-        return "MEX", None, row["GEOID"]
     if spec.code == "EU":
         # EU regions are matched on NUTS_ID.
         return None, None, row["NUTS_ID"]
@@ -167,7 +165,15 @@ def requested_panel_ids(spec, row, india_lookup):
             "New Philippines PSGC identifiers, not in old panel",
         )
 
-    if spec.code not in {"BRA", "CHL", "CHN", "EU", "FRA", "JPN", "MEX", "USA"}:
+    if spec.code in {"FRA", "MEX"}:
+        # France and Mexico now use maps with units grouped for boundary changes,
+        # not the old panel units. The panel build matches them by region_id.
+        return (
+            (spec.code, None, "__NO_OLD_PANEL_MAPPING__"),
+            "New map with grouped units, matched by region_id in the panel build",
+        )
+
+    if spec.code not in {"BRA_OLD", "CHL", "CHN", "EU", "JPN", "USA"}:
         # These countries have admin climate files but are not mapped into the old panel.
         return (
             (spec.code, None, "__NO_OLD_PANEL_MAPPING__"),

@@ -154,7 +154,7 @@ Over 1950-2025, 292 of 293 units have valid annual climate in every year.
 Brazil uses fallback for four nearby coastal cases:
 
 ```text
-/project/cil/gcp/estimation/rainfall-mortality/climate_data/ERA5-LAND-GLOBAL/cell_fallback_ids/bra_global_nearby.csv
+/project/cil/gcp/estimation/rainfall-mortality/climate_data/ERA5-LAND-GLOBAL/cell_fallback_ids/bra_old_global_nearby.csv
 ```
 
 These units had weights on masked ERA5-Land cells, but valid cells were only
@@ -166,7 +166,7 @@ because the nearest valid land cell is more than 3.2 degrees away.
 
 ```text
 /project/cil/gcp/estimation/rainfall-mortality/climate_data/
-ERA5-LAND-GLOBAL/BRA_STABLE/cell_fallback_applied.csv
+ERA5-LAND-GLOBAL/BRA/cell_fallback_applied.csv
 ```
 
 ## USA
