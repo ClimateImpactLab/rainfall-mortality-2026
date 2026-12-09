@@ -14,8 +14,8 @@ aggregation run.
 LandScan 2011 is used for population weights. The GPW 2010 land-area point
 table is used for area weights.
 
-Be careful when changing ID columns, ID widths, year ranges, or shapefile
-paths. Those choices affect every file written for that country.
+A new shapefile or ID column for a country means rerunning its weights and
+climate.
 """
 
 from dataclasses import dataclass
@@ -27,15 +27,31 @@ from pathlib import Path
 # Shared Paths
 # -----------------------------
 
+# climate_aggregation_global folder of the repo
 ROOT = Path(__file__).resolve().parents[1]
+
+# Where the admin climate files are written
 OUTPUT_ROOT = Path("/project/cil/gcp/estimation/rainfall-mortality/climate_data")
+
+# Raw daily ERA5-Land files, whole globe
 CLIMATE_ROOT = Path("/project/cil/gcp/climate/ERA5-LAND-GLOBAL/raw/daily/global")
+
+# Product name, used in the output folder and file names
 PRODUCT = "ERA5-LAND-GLOBAL"
+
+# LandScan 2011 population raster, for the population weights
 LANDSCAN = Path(
     "/project/cil/battuta_shares/gcp/social/sources/Landscan2011/"
     "RasterGISbinary/lspop2011.flt"
 )
+# GPW 2010 land area points, for the area weights
 GPW_LAND_AREA = Path("/project/cil/gcp/temp_data/gpw_2010_land_area_points")
+
+# MIRCA2000 monthly growing area grids, for the crop weights in aggregation_scripts/pixel_spi
+MIRCA_GROWING_AREA = Path(
+    "/project/cil/gcp/estimation/rainfall-mortality/heterogeniety_data/crop_calendars/raw/"
+    "mirca2000/monthly_growing_area_grids/monthly_growing_area_grids"
+)
 
 
 # -----------------------------
@@ -49,7 +65,6 @@ class Country:
     level: str
     first_year: int
     last_year: int
-    climate_region: str
     shapefile: Path
     id_columns: tuple[str, ...]
     name_columns: tuple[str, ...]
@@ -64,14 +79,12 @@ class Country:
 
 
 COUNTRIES = {
-    # Cabo Verde combines Ribeira Brava and Tarrafal de Sao Nicolau as 31_32.
-    # Keep IDs as text so this combined unit is not padded or split.
+    # Cabo Verde: 21 units, Ribeira Brava and Tarrafal de Sao Nicolau combined as 31_32
     "CPV": Country(
         code="CPV",
         level="adm1",
         first_year=1950,
         last_year=2025,
-        climate_region="global",
         shapefile=Path(
             "/project/cil/battuta_shares/gcp/estimation/mortality/release_2020/"
             "data/0_data_cleaning/1_raw/Countries/New_Countries/CPV/"
@@ -82,14 +95,12 @@ COUNTRIES = {
         id_widths={},
         grid_year=2000,
     ),
-    # Thailand uses 74 provinces, one Nong Khai/Bueng Kan group, and 50 khet.
-    # The GeoPackage has one layer: THA_public_panel_mixed_adm1_adm2.
+    # Thailand: 74 provinces, Nong Khai and Bueng Kan combined as TH38_43, and 50 Bangkok khet 
     "THA": Country(
         code="THA",
         level="mixed",
         first_year=1950,
         last_year=2025,
-        climate_region="global",
         shapefile=Path(
             "/project/cil/battuta_shares/gcp/estimation/mortality/release_2020/"
             "data/0_data_cleaning/1_raw/Countries/New_Countries/THA/"
@@ -101,14 +112,12 @@ COUNTRIES = {
         grid_year=2000,
         output_subfolder="current_boundaries",
     ),
-    # Rwanda's supplied deaths are grouped by facility-location district.
-    # Keep the same 30 district P-codes used in its cleaned mortality file.
+    # Rwanda: 30 districts, as in the mortality file
     "RWA": Country(
         code="RWA",
         level="adm2",
         first_year=1950,
         last_year=2025,
-        climate_region="global",
         shapefile=Path(
             "/project/cil/battuta_shares/gcp/estimation/mortality/release_2020/"
             "data/0_data_cleaning/1_raw/Countries/New_Countries/RWA/"
@@ -121,13 +130,12 @@ COUNTRIES = {
         grid_year=2000,
         column_aliases={"adm2_id": "ADM2_PCODE", "adm2_name": "ADM2_EN"},
     ),
-    # Canada mortality uses the 293 census divisions from the 2021 shapefile.
+    # Canada: 293 census divisions from 2021
     "CAN": Country(
         code="CAN",
         level="adm2",
         first_year=1950,
         last_year=2025,
-        climate_region="global",
         shapefile=Path(
             "/project/cil/battuta_shares/gcp/estimation/mortality/release_2020/"
             "data/0_data_cleaning/1_raw/Countries/New_Countries/CAN/"
@@ -139,13 +147,12 @@ COUNTRIES = {
         grid_year=2000,
         column_aliases={"adm2_id": "CDUID", "adm2_name": "CDNAME"},
     ),
-    # Argentina mortality uses provinces, including Buenos Aires city.
+    # Argentina: 24 provinces with Buenos Aires city
     "ARG": Country(
         code="ARG",
         level="adm1",
         first_year=1950,
         last_year=2025,
-        climate_region="global",
         shapefile=Path(
             "/project/cil/battuta_shares/gcp/estimation/mortality/release_2020/"
             "data/0_data_cleaning/1_raw/Countries/New_Countries/ARG/"
@@ -157,14 +164,12 @@ COUNTRIES = {
         grid_year=2000,
         column_aliases={"province_code": "in1", "province_name": "nam"},
     ),
-    # Costa Rica mortality uses fixed zones based on the 2024 district geography.
-    # The GeoPackage contains one layer: fixed_zones_2024.
+    # Costa Rica: 463 fixed zones from the 2024 districts (needed merged units for boundary changes)
     "CRI": Country(
         code="CRI",
         level="fixed",
         first_year=1950,
         last_year=2025,
-        climate_region="global",
         shapefile=Path(
             "/project/cil/battuta_shares/gcp/estimation/mortality/release_2020/"
             "data/0_data_cleaning/1_raw/Countries/New_Countries/CRI/"
@@ -177,13 +182,12 @@ COUNTRIES = {
         # These small zones contain no LandScan or GPW points.
         single_cell_ids=("CRI_40301", "CRI_10802"),
     ),
-    # Botswana mortality uses the 2011 ADM3 units, identified by ADM3_PCODE.
+    # Botswana: 519 ADM3 units from 2011 
     "BWA": Country(
         code="BWA",
         level="adm3",
         first_year=1950,
         last_year=2025,
-        climate_region="global",
         shapefile=Path(
             "/project/cil/battuta_shares/gcp/estimation/mortality/release_2020/"
             "data/0_data_cleaning/1_raw/Countries/New_Countries/BWA/"
@@ -194,14 +198,12 @@ COUNTRIES = {
         id_widths={},
         grid_year=2000,
     ),
-    # Stable municipality units used by the rebuilt 1997-2024 Brazil panel.
-    # Keep this separate from BRA, which is the older Carleton/GADM geography.
-    "BRA_STABLE": Country(
-        code="BRA_STABLE",
+    # Brazil: 5474 "stable" IBGE municipalities (some merged to account for boundary changes), the map of the current panel
+    "BRA": Country(
+        code="BRA",
         level="adm2",
         first_year=1950,
         last_year=2025,
-        climate_region="brazil",
         shapefile=Path(
             "/project/cil/battuta_shares/gcp/estimation/mortality/release_2020/"
             "data/0_data_cleaning/1_raw/Countries/BRA/Shapefile/"
@@ -213,12 +215,12 @@ COUNTRIES = {
         id_widths={"stable_admin_id": 6},
         grid_year=2000,
     ),
-    "BRA": Country(
-        code="BRA",
+    # Brazil: the old Carleton (GADM) shapefile 
+    "BRA_OLD": Country(
+        code="BRA_OLD",
         level="adm2",
         first_year=1950,
         last_year=2025,
-        climate_region="brazil",
         shapefile=Path(
             "/project/cil/norgay/Global_ACP/MORTALITY/Replication_2018/2_Data/Raw/"
             "Countries/BRA/Shapefile/BRA_adm2.shp"
@@ -228,12 +230,12 @@ COUNTRIES = {
         id_widths={"ID_0": 3, "ID_1": 2, "ID_2": 4},
         grid_year=2000,
     ),
+    # Chile: Carleton comunas (no boundary change handling required :) ) 
     "CHL": Country(
         code="CHL",
         level="adm2",
         first_year=1950,
         last_year=2025,
-        climate_region="latam",
         shapefile=Path(
             "/project/cil/norgay/Global_ACP/MORTALITY/Replication_2018/2_Data/Raw/"
             "Countries/CHL/Shapefile/cl_comunas_geo_mortality_adm2.shp"
@@ -243,12 +245,12 @@ COUNTRIES = {
         id_widths={"adm1_id": 2, "adm2_id": 3},
         grid_year=2000,
     ),
+    # China: Carleton counties (need to assess if update will require changes)
     "CHN": Country(
         code="CHN",
         level="adm2",
         first_year=1950,
         last_year=2025,
-        climate_region="asia_combined",
         shapefile=Path(
             "/project/cil/norgay/Global_ACP/MORTALITY/Replication_2018/2_Data/Raw/"
             "Countries/CHN/Shapefile/china00.shp"
@@ -258,13 +260,12 @@ COUNTRIES = {
         id_widths={"PROVGB": 2, "CITYGB": 4, "CNTYGB": 6},
         grid_year=2000,
     ),
-    # Colombia's merged municipality units match the parent-zone mortality file.
+    # Colombia: 1009 parent zones, municipalities merged for boundary changes
     "COL": Country(
         code="COL",
         level="adm2",
         first_year=1950,
         last_year=2025,
-        climate_region="latam",
         shapefile=Path(
             "/project/cil/battuta_shares/gcp/estimation/mortality/release_2020/"
             "data/0_data_cleaning/1_raw/Countries/New_Countries/COL/"
@@ -276,15 +277,12 @@ COUNTRIES = {
         grid_year=2000,
         output_subfolder="current_boundaries",
     ),
-    # Australia mortality is reported at 2011 SA3 geography. The mortality
-    # panel stores the SA3 code as admin_id, and the cleaned shapefile keeps the
-    # same code in adm2_id.
+    # Australia: 2011 SA3 areas, with the SA3 code as adm2_id
     "AUS": Country(
         code="AUS",
         level="adm2",
         first_year=1950,
         last_year=2025,
-        climate_region="australia",
         shapefile=Path(
             "/project/cil/battuta_shares/gcp/estimation/mortality/release_2020/"
             "data/0_data_cleaning/1_raw/Countries/AUS/Shapefiles/1_Clean/"
@@ -295,13 +293,12 @@ COUNTRIES = {
         id_widths={"adm2_id": 5},
         grid_year=2010,
     ),
-    # Ecuador's final 162 groups match the rebuilt mortality panel.
+    # Ecuador: 162 canton groups, merged for boundary changes
     "ECU": Country(
         code="ECU",
         level="adm2",
         first_year=1950,
         last_year=2025,
-        climate_region="latam",
         shapefile=Path(
             "/project/cil/battuta_shares/gcp/estimation/mortality/release_2020/"
             "data/0_data_cleaning/1_raw/Countries/New_Countries/ECU/"
@@ -318,12 +315,12 @@ COUNTRIES = {
         },
         output_subfolder="current_boundaries",
     ),
+    # Europe: Carleton NUTS2 regions (will need special handling with post-2010, not looking forward to it)
     "EU": Country(
         code="EU",
         level="nuts2",
         first_year=1950,
         last_year=2025,
-        climate_region="europe",
         shapefile=Path(
             "/project/cil/norgay/Global_ACP/MORTALITY/Replication_2018/2_Data/Raw/"
             "Countries/EU/Shapefile/NUTS2_RG_60M_2013_mortality.shp"
@@ -333,28 +330,28 @@ COUNTRIES = {
         id_widths={},
         grid_year=2000,
     ),
+    # France: 93 units, 3 departments grouped as for boundary changes
     "FRA": Country(
         code="FRA",
         level="adm2",
         first_year=1950,
         last_year=2025,
-        climate_region="europe",
         shapefile=Path(
-            "/project/cil/norgay/Global_ACP/MORTALITY/Replication_2018/2_Data/Raw/"
-            "Countries/FRA/Shapefile/FRA_adm2.shp"
+            "/project/cil/battuta_shares/gcp/estimation/mortality/release_2020/"
+            "data/0_data_cleaning/1_raw/Countries/FRA/Shapefile/1_Clean/"
+            "FRA_department_groups.gpkg"
         ),
-        id_columns=("ID_0", "ID_1", "ID_2"),
-        name_columns=("NAME_1", "NAME_2"),
-        id_widths={"ID_0": 3, "ID_1": 2, "ID_2": 2},
+        id_columns=("admin_id",),
+        name_columns=("admin_name",),
+        id_widths={},
         grid_year=2000,
     ),
-    # India uses the 1961 district shapefile used by the mortality panel.
+    # India: Carleton 1961 districts (need to assess if update requires changes)
     "IND": Country(
         code="IND",
         level="adm2",
         first_year=1950,
         last_year=2025,
-        climate_region="india",
         shapefile=Path(
             "/project/cil/norgay/Global_ACP/MORTALITY/Replication_2018/2_Data/Raw/"
             "Countries/IND/Shapefile/1961_districts/1961_districts_final.shp"
@@ -364,12 +361,12 @@ COUNTRIES = {
         id_widths={"UNID": 3},
         grid_year=2000,
     ),
+    # Japan: Carleton prefectures  (need to assess if update requires changes)
     "JPN": Country(
         code="JPN",
         level="adm1",
         first_year=1950,
         last_year=2025,
-        climate_region="asia_combined",
         shapefile=Path(
             "/project/cil/norgay/Global_ACP/MORTALITY/Replication_2018/2_Data/Raw/"
             "Countries/JPN/Shapefile/JPN_adm1.shp"
@@ -379,12 +376,12 @@ COUNTRIES = {
         id_widths={"ID_0": 3, "ID_1": 2},
         grid_year=2000,
     ),
+    # South Korea: Carleton si-gun-gu (will require changes with update)
     "KOR": Country(
         code="KOR",
         level="adm2",
         first_year=1950,
         last_year=2025,
-        climate_region="asia_combined",
         shapefile=Path(
             "/project/cil/norgay/Global_ACP/MORTALITY/Replication_2018/2_Data/Raw/"
             "Countries/KOR/Mortality/dta/shapefile/korea_adm2.shp"
@@ -395,28 +392,28 @@ COUNTRIES = {
         grid_year=2000,
         shapefile_encoding="CP949",
     ),
+    # Mexico: 2310 municipality groups, merged for boundary changes
     "MEX": Country(
         code="MEX",
         level="adm2",
         first_year=1950,
         last_year=2025,
-        climate_region="mexico",
         shapefile=Path(
-            "/project/cil/norgay/Global_ACP/MORTALITY/Replication_2018/2_Data/Raw/"
-            "Countries/MEX/Shapefile/harmonized/"
-            "boundaries_4795_IPUMS_MX_HSLAD_1990_2015.shp"
+            "/project/cil/battuta_shares/gcp/estimation/mortality/release_2020/"
+            "data/0_data_cleaning/1_raw/Countries/MEX/Shapefile/1_Clean/"
+            "MEX_panel_groups.gpkg"
         ),
         id_columns=("GEOID",),
         name_columns=("LABEL",),
         id_widths={"GEOID": 9},
         grid_year=2000,
     ),
+    # USA: Carleton counties (probably stable post-2010) 
     "USA": Country(
         code="USA",
         level="adm2",
         first_year=1950,
         last_year=2025,
-        climate_region="usa",
         shapefile=Path(
             "/project/cil/norgay/Global_ACP/MORTALITY/Replication_2018/2_Data/Raw/"
             "Countries/USA/Shapefile/tl_2016_us_county_mortality.shp"
@@ -426,14 +423,12 @@ COUNTRIES = {
         id_widths={"ID_0": 3, "ID_1": 2, "ID_2": 3},
         grid_year=2000,
     ),
-    # Philippines municipalities that changed boundaries are combined in this map.
-    # read_admins() excludes parent zones marked drop_no_barmm, leaving 1,509 units.
+    # Philippines: 1509 parent zones without BARMM, municipalities merged for boundary changes
     "PHL": Country(
         code="PHL",
         level="adm3",
         first_year=1950,
         last_year=2025,
-        climate_region="asia_combined",
         shapefile=Path(
             "/project/cil/battuta_shares/gcp/estimation/mortality/release_2020/"
             "data/0_data_cleaning/1_raw/Countries/New_Countries/PHL/"
@@ -445,13 +440,12 @@ COUNTRIES = {
         grid_year=2010,
         output_subfolder="current_boundaries",
     ),
-    # Peru's 196 panel ADM2 units combine the original MINAM district polygons.
+    # Peru: 196 provinces, full MINAM polygons 
     "PER": Country(
         code="PER",
         level="adm2",
         first_year=1950,
         last_year=2025,
-        climate_region="latam",
         shapefile=Path(
             "/project/cil/battuta_shares/gcp/estimation/mortality/release_2020/"
             "data/0_data_cleaning/1_raw/Countries/New_Countries/PER/"
@@ -471,6 +465,7 @@ COUNTRIES = {
 # -----------------------------
 
 
+# The settings of one country, from its code (for ex "fra" or "FRA")
 def country(code: str) -> Country:
     code = code.upper()
     if code not in COUNTRIES:
@@ -478,15 +473,14 @@ def country(code: str) -> Country:
     return COUNTRIES[code]
 
 
+# January of one year, for scripts that only need the ERA5-Land grid
 def climate_file(spec: Country, variable: str, year: int) -> Path:
-    # Use January when a script only needs the grid, not a full year of data.
     return monthly_climate_file(variable, year, 1)
 
 
+# One raw ERA5-Land file: one variable and one month for the whole globe, for ex
+# global/tp_total/era5land_global_tp_total_2020_01.nc4
 def monthly_climate_file(variable: str, year: int, month: int) -> Path:
-    # Global ERA5-Land files are one variable-month per file.
-    # Example:
-    #   global/tp_total/era5land_global_tp_total_2020_01.nc4
     return (
         CLIMATE_ROOT
         / variable
@@ -494,10 +488,12 @@ def monthly_climate_file(variable: str, year: int, month: int) -> Path:
     )
 
 
+# Folder of a country's weights
 def weights_dir(spec: Country) -> Path:
     return OUTPUT_ROOT / "weights/landscan2011" / PRODUCT / spec.code / spec.output_subfolder
 
 
+# Weights: population and land area of each grid cell inside each admin unit
 def weights_file(spec: Country) -> Path:
     slug = spec.code.lower()
     return (
@@ -506,10 +502,12 @@ def weights_file(spec: Country) -> Path:
     )
 
 
+# Summary by admin unit: population and area covered by the grid cells, number of cells
 def admin_file(spec: Country) -> Path:
     slug = spec.code.lower()
     return weights_dir(spec) / f"era5land_{slug}_{spec.level}_admin_summary.csv"
 
 
+# Folder of a country's climate files (daily, monthly, annual, wind)
 def result_dir(spec: Country) -> Path:
     return OUTPUT_ROOT / PRODUCT / spec.code / spec.output_subfolder
