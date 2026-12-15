@@ -55,11 +55,11 @@ def normalize_raw(ds, band):
     return ds.sortby(["latitude", "longitude"])
 
 def factor_melt(solidtp, dd, pack):
-    # Melt only if yesterday's pack > 0; pack = cumsum(solidtp - melt).
+    # Melt only if yesterday's pack > 0, and never more than the pack; pack = cumsum(solidtp - melt).
     # Arrays are (day, lat, lon); pack (lat, lon) carries over to the next year
     melt = np.zeros_like(dd)
     for t in range(dd.shape[0]):
-        melt[t] = np.where(pack > 0, TEMPMELT_FACTOR * dd[t], 0.0)
+        melt[t] = np.where(pack > 0, np.minimum(pack, TEMPMELT_FACTOR * dd[t]), 0.0)
         pack = pack + solidtp[t] - melt[t]
     return melt, pack
 

@@ -1,8 +1,8 @@
-# Copy of prepflow.py that routes the transform_snow.py variables (solidtp,
+# Copy of prepflow.py that routes the transform_futureproof.py variables (solidtp,
 # liquidtp, dd, tempmelt_factor).
 # Changes from prepflow.py are marked "Snow:"
 #
-# Input:  test/snow/global_monthly_snow_band{0..7}.nc4 from transform_snow.py
+# Input:  test/snow/global_monthly_snow_band{0..7}.nc4 from transform_futureproof.py
 # Output: test/snow/global_monthly_snowflow_{YYYY}.nc4
 
 import glob
@@ -134,9 +134,9 @@ def accumulate_rain_timefirst(rain_3d, downstream, topo_order):
 for region in regions:
     print(f"Processing {region}...")
 
-    # Snow: the bands from transform_snow.py are in test/snow/
+    # Snow: the bands from transform_futureproof.py are in test/snow/
     band_files = sorted(glob.glob(os.path.join(snowdir, f"{region}_monthly_snow_band*.nc4")))
-    assert len(band_files) == 8, f"expected 8 latitude strips from transform_snow.py, found {len(band_files)}"
+    assert len(band_files) == 8, f"expected 8 latitude strips from transform_futureproof.py, found {len(band_files)}"
     sub = xr.open_mfdataset(band_files, combine="by_coords", chunks={"valid_time": 12},
                             drop_variables=["n_missing_input_days"])
     assert sub.sizes["latitude"] == 1472, "latitude strips do not cover the 1472-row global grid"
@@ -199,7 +199,7 @@ for region in regions:
         sub_year = sub.isel(valid_time=(sub["valid_time"].dt.year == year).values).load()
 
         newvars = []
-        # Snow: the transform_snow.py variables
+        # Snow: the transform_futureproof.py variables
         for var in ["solidtp", "liquidtp", "dd", "tempmelt_factor"]:
             rain_sub = sub_year[var]  # (time, y, x)
 

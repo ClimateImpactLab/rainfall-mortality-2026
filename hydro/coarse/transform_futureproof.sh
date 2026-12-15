@@ -1,7 +1,7 @@
 #!/bin/bash
 #SBATCH --job-name=flooding-transform-snow
-#SBATCH --output=/project/cil/home_dirs/sarahmad/repos/rainfall-mortality-2026/hydro/diagnostics/logs/transform_snow_%A_%a.log
-#SBATCH --error=/project/cil/home_dirs/sarahmad/repos/rainfall-mortality-2026/hydro/diagnostics/logs/transform_snow_%A_%a.err
+#SBATCH --output=/project/cil/home_dirs/sarahmad/repos/rainfall-mortality-2026/hydro/diagnostics/logs/transform_futureproof_%A_%a.log
+#SBATCH --error=/project/cil/home_dirs/sarahmad/repos/rainfall-mortality-2026/hydro/diagnostics/logs/transform_futureproof_%A_%a.err
 #SBATCH --account=cil
 #SBATCH --partition=cil
 #SBATCH --time=36:00:00
@@ -16,4 +16,4 @@
 cd /project/cil/home_dirs/sarahmad/repos/rainfall-mortality-2026
 source .venv/bin/activate
 
-python -u hydro/coarse/transform_snow.py
+python -u hydro/coarse/transform_futureproof.py

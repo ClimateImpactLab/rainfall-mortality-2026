@@ -1,7 +1,7 @@
 #!/bin/bash
 #SBATCH --job-name=flooding-prepflow-snow
-#SBATCH --output=/project/cil/home_dirs/sarahmad/repos/rainfall-mortality-2026/hydro/diagnostics/logs/prepflow_snow_%j.log
-#SBATCH --error=/project/cil/home_dirs/sarahmad/repos/rainfall-mortality-2026/hydro/diagnostics/logs/prepflow_snow_%j.err
+#SBATCH --output=/project/cil/home_dirs/sarahmad/repos/rainfall-mortality-2026/hydro/diagnostics/logs/prepflow_futureproof_%j.log
+#SBATCH --error=/project/cil/home_dirs/sarahmad/repos/rainfall-mortality-2026/hydro/diagnostics/logs/prepflow_futureproof_%j.err
 #SBATCH --account=cil
 #SBATCH --partition=cil
 #SBATCH --time=36:00:00
@@ -14,4 +14,4 @@
 cd /project/cil/home_dirs/sarahmad/repos/rainfall-mortality-2026
 source .venv/bin/activate
 
-python -u hydro/coarse/prepflow_snow.py
+python -u hydro/coarse/prepflow_futureproof.py
