@@ -177,7 +177,8 @@ for ex `COL/current_boundaries/`).
 | --- | --- |
 | [common.py](common.py), [wind_common.py](wind_common.py) | Shared grid reading, ID matching, weights and wind calculations |
 | [cell_fallback/](cell_fallback/) | Reviewed nearest-cell changes for units affected by the land mask |
-| [aggregation_scripts/pixel_spi/](aggregation_scripts/pixel_spi/README.md) | Fit SPI-1 per cell before admin averaging, with population or MIRCA2000 rainfed crop weights |
+| [aggregation_scripts/crop_mask_weights/](aggregation_scripts/crop_mask_weights/README.md) | Crop mask: MIRCA2000 rainfed crop hectares per admin unit, cell and month, the crop weights |
+| [aggregation_scripts/pixel_spi/](aggregation_scripts/pixel_spi/README.md) | Fit SPI-1 per cell before admin averaging, with population or crop mask weights |
 | [panel/](panel/README.md) | Old-panel climate matching and additional rainfall/wind measures |
 | [diagnostics/](diagnostics/) | Country-series and input checks |
 | [jobs/](jobs/README.md) | Sbatch arguments, parallel runs and logs |

@@ -48,8 +48,10 @@ weight chunks -> combine -> check the summary, land mask fallback if needed
 
 - [fallback/](fallback/): the nearest-cell fix for units without climate, see the
   [cell_fallback README](../cell_fallback/README.md#run)
-- [aggregation/pixel_spi/](aggregation/pixel_spi/): SPI fit in each cell, with population or rainfed
-  crop weights, see the [pixel SPI README](../aggregation_scripts/pixel_spi/README.md#run-order)
+- [aggregation/crop_mask_weights/](aggregation/crop_mask_weights/): rainfed crop hectares per admin unit and cell, see
+  the [crop mask README](../aggregation_scripts/crop_mask_weights/README.md#run)
+- [aggregation/pixel_spi/](aggregation/pixel_spi/): SPI fit in each cell, with population or crop
+  mask weights, see the [pixel SPI README](../aggregation_scripts/pixel_spi/README.md#run-order)
 - [panel/](panel/): matching to the old panel IDs, and the extra rainfall and wind measures, see the
   [panel README](../panel/README.md)
 
@@ -62,6 +64,7 @@ code folder:
 logs/era5land_admin/<COUNTRY>/            precip and temp
 logs/era5land_admin/<COUNTRY>/weights/
 logs/era5land_admin/<COUNTRY>/wind/
+logs/era5land_admin/<COUNTRY>/crop_mask_weights/
 logs/era5land_admin/<COUNTRY>/pixel_spi/
 logs/era5land_admin/combined/             the 2 combine jobs
 ```

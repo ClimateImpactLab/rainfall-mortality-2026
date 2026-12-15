@@ -47,9 +47,9 @@ LANDSCAN = Path(
 # GPW 2010 land area points, for the area weights
 GPW_LAND_AREA = Path("/project/cil/gcp/temp_data/gpw_2010_land_area_points")
 
-# MIRCA2000 monthly growing area grids, for the crop weights in aggregation_scripts/pixel_spi
+# MIRCA2000 monthly growing area grids, for the crop weights in aggregation_scripts/crop_mask_weights
 MIRCA_GROWING_AREA = Path(
-    "/project/cil/gcp/estimation/rainfall-mortality/heterogeniety_data/crop_calendars/raw/"
+    "/project/cil/gcp/estimation/rainfall-mortality/heterogeneity_data/06_crop_calendar/raw/"
     "mirca2000/monthly_growing_area_grids/monthly_growing_area_grids"
 )
 
