@@ -13,7 +13,7 @@
 set -euo pipefail
 
 # ---------------------------------------------------------------------------------
-# Drought x normal temp regs (04_temp_interaction_regs.R), one array task per run, 12 runs
+# Drought x normal temp regs (04_drought_split_regs.R), one array task per run, 12 runs
 # Needs the panel from 01_build_heterogeneity_panel.R, then 05 makes the tables and figure
 # ---------------------------------------------------------------------------------
 
@@ -23,7 +23,7 @@ RSCRIPT="/project/cil/home_dirs/mdefranciosi/envs/mortality-rainfall-env/bin/Rsc
 cd "/project/cil/home_dirs/mdefranciosi/repos/rainfall-mortality-2026/2_analysis/drought/global_annual"
 
 # The 12 runs, one option string each
-# Array task i runs 04_temp_interaction_regs.R with JOBS[i]
+# Array task i runs 04_drought_split_regs.R with JOBS[i]
 JOBS=(
   # 0-5: linear, main (rolling normal, precip poly), fixed normal, no precip poly, within place, + drought x income, within place + drought x income
   "--spec=linear"
@@ -47,4 +47,4 @@ JOBS=(
 # This task's run: the script with its option string
 # Options given after the job file name are added to every task, for ex
 # sbatch --array=6 run_temp_interaction.sbatch --placebo=no
-"${RSCRIPT}" 04_temp_interaction_regs.R ${JOBS[$SLURM_ARRAY_TASK_ID]} "$@"
+"${RSCRIPT}" 04_drought_split_regs.R ${JOBS[$SLURM_ARRAY_TASK_ID]} "$@"

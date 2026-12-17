@@ -24,7 +24,7 @@
 #
 # Input: the tercile, 2 x 2 and month-temperature results in
 #   output/data/drought/global-annual/het/
-#   (drought/global_annual/02_heterogeneity_regs.R and 04_temp_interaction_regs.R)
+#   (drought/global_annual/02_heterogeneity_regs.R and 04_drought_split_regs.R)
 # Output: see --out below
 #
 # Run from this folder:
@@ -134,7 +134,7 @@ for (fe in c("saturated", "main")) {
 # Drought in usually cold, middle and hot months: effect over t and t-1 from
 # the month-group coefs of 04, per month 1 SD drier (averaged or summed)
 hot <- function(fe) {
-  r <- readRDS(file.path(RESULTS, "temp_interaction", paste0("temp_abs_rolling", if (fe == "main") "_mainfe", "_noplacebo.rds")))
+  r <- readRDS(file.path(RESULTS, "drought_split", paste0("temp_abs_rolling", if (fe == "main") "_mainfe", "_noplacebo.rds")))
   bind_rows(lapply(1:3, function(a) bind_rows(lapply(c("cold", "mid", "hot"), function(g) {
     nm <- grep(paste0("agegroup::", a, ":dry_", g, "(_lag1)?$"), names(r$coef), value = TRUE)
     w <- rep(1, length(nm))

@@ -55,7 +55,6 @@ Default first, full descriptions in the Options section of [02](02_heterogeneity
 | `--income` | `2000_2010`, `1990_2024`, `1990_1999`, `2000_2009`, `2010_2024` | years of the Kummu income average |
 | `--trend` | `no`, `unit` | a linear trend for each admin unit x age |
 | `--sample` | `all`, `no_brazil_post2010`, `no_brazil`, `no_new_countries` | drop Brazil 2011-2024, Brazil, or the countries added in the new panel |
-| `--panel` | `new`, `old` | the old (August) panel, to compare the two |
 | `--fe` | `saturated`, `main` | main drops ADM1 x year x age |
 | `--baseline` | `fixed`, `rolling30` | SPI-12 against 1981-2010 or the 30 years before |
 
@@ -63,7 +62,7 @@ Default first, full descriptions in the Options section of [02](02_heterogeneity
 
 Same reg as [02](02_heterogeneity_regs.R), with the year's drought split by the normal temp of each dry month (the average temp
 of that calendar month in the place, over the 30 years before). Four ways to split (`--spec`),
-details in the header of [04](04_temp_interaction_regs.R):
+details in the header of [04](04_drought_split_regs.R):
 
 * `linear`: one effect at the average normal temp, plus its change per 1 C
 * `season`: the place's own 3 coldest, 6 middle and 3 hottest months (hot relative to the place)
@@ -73,6 +72,24 @@ details in the header of [04](04_temp_interaction_regs.R):
 ERA5-Land only. The Brazil monthly version is in
 [temp_interaction](../brazil/monthly/temp_interaction/README.md).
 
+## Crop season vs off-season (04 --spec=crop)
+
+The same split, by crops instead of temp. Each month's drought d is split by
+the crop calendar c_m, the share of the unit's rainfed crop area growing that
+month, relative to the peak month
+([06_crop_calendar](../../../1_data/heterogeneity_data/1_data_cleaning/06_crop_calendar/README.md)):
+
+- `dry_crop` = sum of c_m x d over the year, the crop-season drought
+- `dry_offseason` = sum of (1 - c_m) x d over the year, the off-season
+  drought. The two add up to `dry_sum`
+
+The split is built when the reg runs, from the monthly SPI-1 and the calendar
+files of 06_crop_calendar. `--calendar` picks the calendar: `all` rainfed
+crops (default), `annual` crops only (no perennials), or `staples6`, the 6
+staples of the ag paper. The runs are in
+[run_crop_month.sbatch](run_crop_month.sbatch), and
+[05](05_drought_split_tables.R) makes one table for each calendar.
+
 ## Scripts
 
 | script | what it does |
@@ -80,53 +97,47 @@ ERA5-Land only. The Brazil monthly version is in
 | [01_build_heterogeneity_panel.R](01_build_heterogeneity_panel.R) | reg-ready panel: het vars, ERA5-Land and CHIRPS rainfall, FE groups (special cases for one-unit ADM1, Japan and Europe in its header) |
 | [02_heterogeneity_regs.R](02_heterogeneity_regs.R) | pooled, terciles, quintiles, 2 x 2s and the ranks reg |
 | [03_heterogeneity_figures.R](03_heterogeneity_figures.R) | tercile, 2 x 2 and quintile figures |
-| [04_temp_interaction_regs.R](04_temp_interaction_regs.R) | drought x normal temp regs |
-| [05_temp_interaction_figures.R](05_temp_interaction_figures.R) | drought x normal temp tables and the 10-bin figure |
+| [04_drought_split_regs.R](04_drought_split_regs.R) | drought split regs: by normal temp or crop season |
+| [05_drought_split_tables.R](05_drought_split_tables.R) | tables of the 04 runs (temp, crop season) and the 10-bin figure |
 | [paths.R](paths.R) | input and output paths, read by 01-05 |
 | [run_global_annual.sbatch](run_global_annual.sbatch) | every 02 run, one array task each |
 | [run_temp_interaction.sbatch](run_temp_interaction.sbatch) | every 04 run, one array task each |
+| [run_crop_month.sbatch](run_crop_month.sbatch) | the 04 crop season runs, one array task each |
 
 The input panel comes from [1_data/panel_build](../../../1_data/panel_build/README.md):
 
-* drought terms: [2g_add_drought_terms.R](../../../1_data/panel_build/scripts/2g_add_drought_terms.R),
+* drought terms: [2c_rainfall_exposure_drought.R](../../../1_data/panel_build/scripts/2c_rainfall_exposure_drought.R),
   with the functions of
   [06_admin_drought_terms.R](../../../1_data/climate_data/climate_aggregation_global/era5land_admin/panel/06_admin_drought_terms.R)
-* income: [3b_add_kummu_income.R](../../../1_data/panel_build/scripts/3b_add_kummu_income.R)
-* urban share: [3c_add_urban.R](../../../1_data/panel_build/scripts/3c_add_urban.R)
-* cropland, irrigation and SPAM: [3f_add_ag_land.R](../../../1_data/panel_build/scripts/3f_add_ag_land.R)
+* income, urban share, cropland, irrigation and SPAM: [3a_shared_het.R](../../../1_data/panel_build/scripts/3a_shared_het.R)
 
-## Run order
+## How to run
 
-After the panel build:
+The scripts run on the annual mortality panel (built in
+[1_data/panel_build](../../../1_data/panel_build/README.md)), from this folder:
 
 ```bash
-cd 2_analysis/drought/global_annual
-
 RSCRIPT=/project/cil/home_dirs/mdefranciosi/envs/mortality-rainfall-env/bin/Rscript
 
-# 1. Reg-ready panel
+# Reg-ready panel
 srun --account=cil --partition=cil --mem=96G --time=01:00:00 $RSCRIPT 01_build_heterogeneity_panel.R
 
-# 2. Regs, 38 tasks (about 1-30 min each, the unit-trend ones up to 4 h)
+# Heterogeneity regs (38 tasks, the unit-trend ones take up to 4 h), then their figures
 sbatch run_global_annual.sbatch
-
-# 3. Figures (needs 2)
 $RSCRIPT 03_heterogeneity_figures.R
 
-# 4. Drought x normal temp: regs (12 tasks, about 3-40 min each), then tables and figure
+# Drought split regs, by normal temp (12 tasks) and by crop season (6 tasks),
+# then their tables and figure
 sbatch run_temp_interaction.sbatch
-$RSCRIPT 05_temp_interaction_figures.R
+sbatch run_crop_month.sbatch
+$RSCRIPT 05_drought_split_tables.R
 ```
 
 ## Inputs and outputs
 
-`DATA` = `/project/cil/gcp/estimation/rainfall-mortality`, and `OUT` =
-`output/data/drought/global-annual/het` in the repo.
+The scripts read the annual mortality panel,
+`/project/cil/gcp/estimation/rainfall-mortality/mortality_data/annual/panel_update/combined_panel/03_panel_full.csv`,
+and 01 saves the reg-ready panel in `.../panel_update/reg_panels/drought_het_panel.rds`.
 
-* input panel: `DATA/mortality_data/annual/panel_update/combined_panel/03_panel_full.csv`
-* reg-ready panel (from 01): `DATA/mortality_data/annual/panel_update/reg_panels/drought_het_panel.rds`
-* old (August) panel, for `--panel=old`: `DATA/climate_data/ERA5-LAND/drought/global_annual/global_drought_panel.rds`
-* logs: `DATA/climate_data/ERA5-LAND/drought/global_annual/logs/`
-* results (`het_<part>_<measure>.csv`): `OUT/`
-* figures: `OUT/figures/`
-* drought x normal temp coefs (`temp_<run>.rds`) and tables: `OUT/temp_interaction/`
+Results go to `output/data/drought/global-annual/het/` in the repo, with the figures in `figures/`
+and the drought split results and tables in `drought_split/`.

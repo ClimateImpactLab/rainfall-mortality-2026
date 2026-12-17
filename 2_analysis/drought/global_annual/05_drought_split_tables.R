@@ -1,9 +1,9 @@
 # ============================================================================
-# 05_temp_interaction_figures.R
+# 05_drought_split_tables.R
 #
-# Tables and figure of the drought x normal temp regs (04), by age group, in %
-# change in annual deaths per 1 unit of monthly SPI dry side (a month 1 SD
-# drier):
+# Tables and figure of the drought split regs (04), by age group, in % change
+# in annual deaths per 1 unit of monthly SPI dry side (a month 1 SD drier).
+# Drought x normal temp:
 #  - temp_annual.tex: linear, the total (t + t-1) effect at T* and its change
 #    per 1 C, and the placebo (t+1) change per 1 C, one row per run
 #  - temp_abs_annual.tex: abs (across places), cold, middle and hot months at
@@ -13,10 +13,14 @@
 #  - temp_unittrend_annual.tex: 65+, abs hot months and hot minus cold, without
 #    and with a linear trend for each admin unit x age
 #  - temp_bins_annual.pdf: bins (across places, 10 groups), total and placebo
+# Crop season vs off-season:
+#  - month_crop_<calendar>_annual.tex: crop season, off-season and crop minus
+#    off-season at t, t-1, total and placebo, one table per crop calendar
+#    (all, annual, staples6)
 # Also prints a few more numbers for 65+: the single hottest and coldest month
 # (season_n = 1), and abs hot months with drought x income
 #
-# Output: output/data/drought/global-annual/het/temp_interaction/ (tables)
+# Output: output/data/drought/global-annual/het/drought_split/ (tables)
 # and output/data/drought/global-annual/het/figures/ (figure)
 # ============================================================================
 
@@ -35,7 +39,7 @@ library(ggplot2)
 
 # results_dir and figures_dir
 source("paths.R")
-DIR <- file.path(results_dir, "temp_interaction")
+DIR <- file.path(results_dir, "drought_split")
 load_run <- function(run) readRDS(file.path(DIR, paste0("temp_", run, ".rds")))
 
 AGES <- c(`1` = "0-4", `2` = "5-64", `3` = "65+")
@@ -132,6 +136,30 @@ rows <- c(hot_rows(across), hot_rows(trend))[c(1, 3, 2, 4)]
 TREND_LABELS <- c("hot months, across places, no unit trends", "hot months, across places, unit trends",
                   "hot $-$ cold, across places, no unit trends", "hot $-$ cold, across places, unit trends")
 writeLines(c(age_header("3", 5), mapply(tex_row, TREND_LABELS, rows)), file.path(DIR, "temp_unittrend_annual.tex"))
+
+
+# ---------------------------
+# Crop season vs off-season
+# ---------------------------
+
+# One age group's rows: crop season, off-season and crop minus off-season, at
+# t, t-1, total and placebo
+split_cells <- function(res, age, groups) {
+  c(lapply(groups, function(g) sapply(WINDOWS, function(w) cell(coef_sum(res, v(age, paste0("dry_", g), w))))),
+    list(sapply(WINDOWS, function(w) cell(coef_sum(res, v(age, paste0("dry_", groups[1]), w), v(age, paste0("dry_", groups[2]), w))))))
+}
+split_table <- function(res, groups, labels, file) {
+  writeLines(unlist(lapply(names(AGES), function(age) c(
+    age_header(age, 5), mapply(tex_row, labels, split_cells(res, age, groups)), if (age != "3") "\\addlinespace"))),
+    file.path(DIR, file))
+}
+load_month <- function(run) readRDS(file.path(DIR, paste0("month_", run, ".rds")))
+
+# Crop season vs off-season, one table per crop calendar
+CALENDARS <- c(all = "crop_rolling", annual = "crop_rolling_cropannual", staples6 = "crop_rolling_cropstaples6")
+for (k in names(CALENDARS))
+  split_table(load_month(CALENDARS[[k]]), c("crop", "offseason"), c("crop season", "off-season", "crop $-$ off-season"),
+              sprintf("month_crop_%s_annual.tex", k))
 
 
 # -------------

@@ -1,14 +1,14 @@
 # ============================================================================
-# 04_temp_interaction_regs.R
+# 04_drought_split_regs.R
 #
-# Does a drought raise deaths more when it falls in a month that's normally
-# hot? Same reg as 02 (on the panel from 01), but the year's drought term is
-# split by how hot each dry month normally is
-# 
+# Does drought raise deaths more in months that are normally hot, or in the
+# crop season? Same reg as 02 (on the panel from 01), but the year's drought
+# term is split by how hot each dry month normally is, or by its crop share
+#
 # A month's normal temp = the average temp of that calendar month in the place,
 # in C, over the 30 years before (for ex July in Phoenix)
 #
-# Four ways to split (--spec):
+# By temp, there are four ways to split the drought term (--spec):
 #  - linear: one drought effect at the average normal temp, plus its change per
 #    1 C hotter normal
 #  - season: within each place, its 3 coldest, 6 middle and 3 hottest months
@@ -18,9 +18,16 @@
 #    so hot is in C, whatever the place
 #  - bins: same as abs with 10 groups of equal size
 #
+# By crops (--spec=crop), each month's drought is split by the crop calendar
+# c_m, the share of the unit's rainfed crop area growing that month, relative
+# to the peak month (heterogeneity_data/06_crop_calendar). dry_crop = sum of
+# c_m x d is crop-season drought, dry_offseason = sum of (1 - c_m) x d is
+# off-season drought, and the two add up to dry_sum. The split is built here
+# when the reg runs, from the calendar files of 06_crop_calendar
+#
 # Options: see the Options section below
 #
-# Output: output/data/drought/global-annual/het/temp_interaction/, one file per
+# Output: output/data/drought/global-annual/het/drought_split/, one file per
 # run with the drought coefs and their vcov (tables and figures in 05)
 # ============================================================================
 
@@ -47,8 +54,8 @@ get_arg <- function(name, default) {
 }
 
 # The options, default first:
-#  - spec = linear | season | abs | bins
-#      how the drought term is split by the month's normal temp (see header)
+#  - spec = linear | season | abs | bins | crop
+#      how the drought term is split (see header)
 #      linear: dry_sum (monthly SPI dry side summed over the year) and dxt (the
 #      same with each month x its normal minus T*, the sample's average normal),
 #      so the dry_sum coef is the effect at T* and the dxt coef the change per 1 C
@@ -70,6 +77,19 @@ get_arg <- function(name, default) {
 #      no: drought and precip at t+1 left out of the reg, on the same rows
 #  - fe = saturated | main
 #      main drops ADM1 x year x age
+#  - het = none | rainfed
+#      with spec crop, rainfed splits each drought term by tercile of
+#      rainfed cropland share of land (rainfed_share_land, cuts over the admin
+#      units). Units without it are dropped
+#  - se = adm1 | twoway
+#      standard errors clustered by ADM1, or two ways by ADM1 and country x
+#      year, so the errors of all units of a country can also move together in
+#      a year
+#  - calendar = all | annual | staples6
+#      with spec crop, which crop calendar: all rainfed crops, annual crops
+#      only, or the 6 staples of the ag paper. Annual drops perennials like
+#      coffee and sugarcane, which are in the ground all year and flatten the
+#      season
 
 SPEC <- get_arg("spec", "linear")
 SEASON_N <- as.integer(get_arg("season_n", "3"))
@@ -79,12 +99,21 @@ CHECK <- get_arg("check", "none")
 TREND <- get_arg("trend", "no")
 PLACEBO <- get_arg("placebo", "yes")
 FE_SET <- get_arg("fe", "saturated")
-stopifnot(PLACEBO %in% c("yes", "no"), FE_SET %in% c("saturated", "main"))
+HET <- get_arg("het", "none")
+CALENDAR <- get_arg("calendar", "all")
+SE <- get_arg("se", "adm1")
+# The rainfed terciles split the crop terms only
+stopifnot(HET == "none" || SPEC == "crop")
+stopifnot(PLACEBO %in% c("yes", "no"), FE_SET %in% c("saturated", "main"), HET %in% c("none", "rainfed"),
+          CALENDAR %in% c("all", "annual", "staples6"), SE %in% c("adm1", "twoway"))
 
 # Run name, for the output file, for ex abs_rolling or linear_rolling_income
 RUN <- paste0(SPEC, if (SPEC == "season" && SEASON_N != 3) paste0("_n", SEASON_N), "_", NORMAL,
               if (!PRECIP) "_noprecip", if (CHECK != "none") paste0("_", CHECK),
-              if (TREND == "unit") "_unittrend", if (FE_SET == "main") "_mainfe", if (PLACEBO == "no") "_noplacebo")
+              if (TREND == "unit") "_unittrend", if (FE_SET == "main") "_mainfe", if (PLACEBO == "no") "_noplacebo",
+              if (HET != "none") paste0("_het", HET),
+              if (SPEC == "crop" && CALENDAR != "all") paste0("_crop", CALENDAR),
+              if (SE == "twoway") "_se2way")
 
 # fixest on 1 thread, jobs on more threads got stuck on Midway
 setFixest_nthreads(1)
@@ -96,7 +125,7 @@ setFixest_nthreads(1)
 
 # het_panel_file (from 01) and results_dir
 source("paths.R")
-OUTPUT_DIR <- file.path(results_dir, "temp_interaction")
+OUTPUT_DIR <- file.path(results_dir, "drought_split")
 dir.create(OUTPUT_DIR, recursive = TRUE, showWarnings = FALSE)
 
 # The groups of months need each month's drought and normal temp, which the panel
@@ -129,7 +158,8 @@ FE <- paste("admin_code^agegroup + iso^year^agegroup", if (FE_SET == "saturated"
             if (TREND == "unit") "+ admin_code^agegroup[year]")
 
 # Groups of months, cold to hot (none for linear)
-GROUPS <- switch(SPEC, linear = NULL, bins = paste0("b", 1:10), c("cold", "mid", "hot"))
+GROUPS <- switch(SPEC, linear = NULL, bins = paste0("b", 1:10), crop = c("crop", "offseason"),
+                 c("cold", "mid", "hot"))
 
 # Groups counted in the climate control (see Regression): all but mid for abs, all but bin 5 for bins, none for season
 CONTROL_GROUPS <- switch(SPEC, abs = c("cold", "hot"), bins = paste0("b", setdiff(1:10, 5)), NULL)
@@ -148,6 +178,7 @@ panel <- readRDS(het_panel_file) %>%
 panel <- filter(panel, if_all(all_of(c(paste0("dry_sum", WHEN), paste0("dry_x_normal_", NORMAL, WHEN), POLY,
                                        "tavg_1", "tavg_2", paste0("normal_", NORMAL), "normal_fixed")), ~ !is.na(.x)))
 if (grepl("income", CHECK)) panel <- filter(panel, !is.na(log_gdppc))
+if (HET == "rainfed") panel <- filter(panel, !is.na(rainfed_share_land))
 
 
 # ----------------
@@ -163,12 +194,41 @@ country_months <- function(code) {
   monthly_drought(m)[, .(iso, admin_id, year, month, d = pmax(0, -spi01), normal = get(paste0("normal_", NORMAL)))]
 }
 
+# crop: each month's weight, between 0 and 1, from the crop calendar, one file
+# per country (current boundaries), matched to the panel's admin units like the
+# monthly climate. Units with no rainfed crop area have 0 in every month
+read_calendar <- function() {
+  column <- paste0("crop_season_weight_", CALENDAR)
+  calendar <- rbindlist(lapply(climate_maps$country, function(code) {
+    path <- file.path(het_dir, "06_crop_calendar", code, "current_boundaries", sprintf("crop_calendar_%s.csv", tolower(code)))
+    fread(path, select = c("region_id", "month", column), colClasses = list(character = "region_id"))[, climate_country := code]
+  }))
+  as.data.table(panel_climate_ids(calendar, column, ignore_missing = TRUE))[, .(iso, admin_id, month, w = get(column))]
+}
+# Units with no rainfed crops are in the calendar with 0 in every month (all
+# their drought is off-season). Units missing from the calendar keep NA, so
+# their years drop from the crop split
+add_weight <- function(months) {
+  months <- merge(months, read_calendar(), by = c("iso", "admin_id", "month"), all.x = TRUE)
+  message("admin units missing from the crop calendar, dropped: ", uniqueN(months[is.na(w), .(iso, admin_id)]))
+  months
+}
+
 # For each admin unit x year: d summed over the months in each group (dry_<group>)
 # and the number of months in each group (n_<group>), with t-1 and t+1
 # A month with no normal gets no group, so its year gets NAs
 
 group_terms <- function(months) {
   sample_years <- distinct(panel, iso, admin_id, year)
+  # crop: each month's drought is split by its weight, no groups or cuts
+  if (SPEC == "crop") {
+    months <- add_weight(months)
+    # Each month's drought goes w to crop season and 1 - w to off-season
+    terms <- months[, setNames(list(sum(w * d), sum((1 - w) * d), .N), c(paste0("dry_", GROUPS), "n_months")),
+                    by = .(iso, admin_id, year)][n_months == 12][, n_months := NULL]
+    terms <- add_climate_years(as_tibble(terms), paste0("dry_", GROUPS))
+    return(list(terms = semi_join(terms, sample_years, by = c("iso", "admin_id", "year")), cuts = NULL))
+  }
   # Each month's group: season ranks the place's 12 months that year, abs and
   # bins compare its normal with cuts over all admin unit-months of the sample
   if (SPEC == "season") {
@@ -224,6 +284,17 @@ for (w in WHEN) {
   if (grepl("place", CHECK)) panel[[paste0("dxp", w)]] <- panel[[paste0("dry_sum", w)]] * centered("normal_fixed")
   if (grepl("income", CHECK)) panel[[paste0("dxi", w)]] <- panel[[paste0("dry_sum", w)]] * centered("log_gdppc")
 }
+# het = rainfed: each drought term times a dummy for the unit's rainfed tercile,
+# with the cuts over the admin units
+TERCILES <- c("low", "mid", "high")
+if (HET == "rainfed") {
+  units <- distinct(panel, admin_code, rainfed_share_land)
+  cuts <- quantile(units$rainfed_share_land, c(1/3, 2/3))
+  panel$rf_tercile <- TERCILES[findInterval(panel$rainfed_share_land, cuts, rightmost.closed = TRUE) + 1L]
+  for (g in GROUPS) for (w in WHEN) for (k in TERCILES)
+    panel[[paste0("dry_", g, "_", k, w)]] <- panel[[paste0("dry_", g, w)]] * (panel$rf_tercile == k)
+}
+
 message(RUN, ": ", nrow(panel), " rows, ", n_distinct(panel$admin_code), " admin units",
         if (SPEC == "linear") paste0(", T* = ", round(T_STAR, 2), " C"))
 
@@ -240,6 +311,7 @@ if (PLACEBO == "no") {
 
 # Drought terms: dry_sum and dxt (linear), or D summed by group of months
 drought <- if (SPEC == "linear") c(paste0("dry_sum", WHEN), paste0("dxt", WHEN)) else paste0("dry_", rep(GROUPS, each = length(WHEN)), WHEN)
+if (HET == "rainfed") drought <- unlist(lapply(TERCILES, function(k) sub("^(dry_[a-z]+)", paste0("\\1_", k), drought)))
 
 # Climate control: linear with the rolling normal also has the year's average normal, since it moves over time
 # abs and bins have the number of the year's months in each group instead (mid or bin 5 left out)
@@ -250,11 +322,12 @@ control <- if (SPEC == "linear") { if (NORMAL == "rolling") "normal_rolling" } e
 terms <- c("tavg_1", "tavg_2", if (PRECIP) POLY, drought,
            if (grepl("place", CHECK)) paste0("dxp", WHEN), if (grepl("income", CHECK)) paste0("dxi", WHEN), control)
 f <- as.formula(paste("deaths ~", paste0("i(agegroup, ", terms, ")", collapse = " + "), "|", FE))
-model <- fepois(f, data = panel, offset = ~log(population), cluster = ~adm1_code)
+CLUSTER <- if (SE == "twoway") ~adm1_code + iso^year else ~adm1_code
+model <- fepois(f, data = panel, offset = ~log(population), cluster = CLUSTER)
 
 # Drought coefs and their vcov, for 05
 keep <- grep(":(dry_|dxt|dxp|dxi)", names(coef(model)), value = TRUE)
 saveRDS(list(run = RUN, spec = SPEC, coef = coef(model)[keep], vcov = vcov(model)[keep, keep],
              nobs = nobs(model), t_star = T_STAR, cuts = cuts),
-        file.path(OUTPUT_DIR, paste0("temp_", RUN, ".rds")))
-message("wrote: ", file.path(OUTPUT_DIR, paste0("temp_", RUN, ".rds")))
+        file.path(OUTPUT_DIR, paste0(if (SPEC == "crop") "month_" else "temp_", RUN, ".rds")))
+message("wrote: ", file.path(OUTPUT_DIR, paste0(if (SPEC == "crop") "month_" else "temp_", RUN, ".rds")))

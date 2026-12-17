@@ -29,7 +29,7 @@
 #    per typical drought year, comparable across the 4 measures
 #
 # Options for the reg runs:
-# part, measure, product, cut, income, trend, sample, panel, fe, baseline
+# part, measure, product, cut, income, trend, sample, fe, baseline
 #
 # Output: output/data/drought/global-annual/het/het_<part>_<measure>.csv
 # ============================================================================
@@ -76,8 +76,6 @@ get_arg <- function(name, default) {
 #  - sample = all | no_brazil_post2010 | no_brazil | no_new_countries
 #      drops Brazil 2011-2024, all of Brazil, or the countries added in the new
 #      panel (ARG, BWA, CAN, CPV, CRI, THA)
-#  - panel = new | old
-#      the old (August) panel, to compare the two
 #  - fe = saturated | main
 #      main drops ADM1 x year x age
 #  - baseline = fixed | rolling30
@@ -93,7 +91,6 @@ CUT <- get_arg("cut", "cross")
 INCOME <- get_arg("income", "2000_2010")
 TREND <- get_arg("trend", "no")
 SAMPLE <- get_arg("sample", "all")
-PANEL <- get_arg("panel", "new")
 PRODUCT <- get_arg("product", "era5land")
 FE_SET <- get_arg("fe", "saturated")
 BASELINE <- get_arg("baseline", "fixed")
@@ -120,7 +117,6 @@ OUTPUT_FILE <- file.path(results_dir,
                                 if (INCOME != "2000_2010") paste0("_income_", INCOME),
                                 if (TREND == "unit") "_unittrend",
                                 if (SAMPLE != "all") paste0("_", SAMPLE),
-                                if (PANEL == "old") "_oldpanel",
                                 if (FE_SET == "main") "_mainfe",
                                 if (PRODUCT == "chirps") "_chirps" else if (PRODUCT == "era5land_chirpsample") "_chirpsample",
                                 if (BASELINE == "rolling30") "_roll30",
@@ -178,8 +174,7 @@ FE <- paste("admin_code^agegroup + iso^year^agegroup",
 # Read the panel
 # -----------------
 
-# The old panel still has the all-ages rows (agegroup 0), which 01 drops in the new one
-panel <- if (PANEL == "old") filter(readRDS(old_panel_file), agegroup != "0") %>% mutate(agegroup = droplevels(agegroup)) else readRDS(het_panel_file)
+panel <- readRDS(het_panel_file)
 
 # Sample checks: 
 #  - without Brazil 2011-2024 (drier years with a drought effect of about 0 in Brazil's poorest places),

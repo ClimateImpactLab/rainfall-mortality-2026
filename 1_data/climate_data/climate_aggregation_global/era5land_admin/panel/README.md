@@ -211,7 +211,7 @@ one month at -1 or lower. Every month in an event adds how dry it was (-SPI),
 summed over the year. Dry months outside an event count 0.
 
 Plus, for the drought x normal temp regs
-(`2_analysis/drought/global_annual/04_temp_interaction_regs.R`), with the
+(`2_analysis/drought/global_annual/04_drought_split_regs.R`), with the
 normal temp of a month = the average temp of that calendar month in that
 region, in C, over the 30 years before (rolling, all earlier years since 1950
 if fewer, at least 15) or 1981-2010 (fixed):

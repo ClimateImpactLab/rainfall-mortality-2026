@@ -17,7 +17,7 @@
 # 1981-2010) instead of 1981-2010. 1950-1979 use 1950-1979
 #
 # Also building here the drought x normal temp terms for
-# 04_temp_interaction_regs.R:
+# 04_drought_split_regs.R:
 # each month's SPI dry side x its normal temp (same month, 30 years before or
 # 1981-2010), summed over the year, and the year's average normal
 #
@@ -156,8 +156,7 @@ spi12_rolling <- function(out, n_years) {
 # Monthly SPI, rainfall share and normal temps for every region-month, from
 # monthly precip and temp
 
-# 04_temp_interaction_regs.R calls function too (the drought x temp interaction
-# reg script)
+# 04_drought_split_regs.R (the drought split regs) calls this function too
 monthly_drought <- function(m) {
   # Work on a copy so the monthly data passed in stays as it was (data.table
   # edits in place)

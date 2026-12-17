@@ -88,7 +88,7 @@ more than off-season drought.
   d = max(0, -`spi1_ERA5LAND`) and w one of the weights, crop-season drought
   is w x d and off-season drought is (1 - w) x d
 - Annual panel: the weights aren't in it. The annual drought regs build the
-  split themselves, in `2_analysis/drought/global_annual/04_temp_interaction_regs.R`.
+  split themselves, in `2_analysis/drought/global_annual/04_drought_split_regs.R`.
   They read the calendar files of this folder (see Output), and for each
   admin unit and year they sum crop-season drought, w x d, and off-season
   drought, (1 - w) x d, over the year's 12 months. This gives `dry_crop` and
