@@ -1,0 +1,522 @@
+%============================================================================%
+% Validating Extreme-Rainfall Measures Against Groundsource Floods:
+% ERA5-Land vs. CHIRPS Across 21 Countries (2000-2025)
+%
+% Pipeline: adhoc/groundsource_floods/README.md
+% Compile via Slurm: sbatch adhoc/groundsource_floods/jobs/06_build_deck.sbatch
+%============================================================================%
+\documentclass[11pt,aspectratio=169]{beamer}
+\usepackage{../../0_utils/BeamerTheme}
+
+\newcommand{\figdir}{../figures/groundsource_floods}
+\graphicspath{{\figdir/}}
+\newcommand{\texdir}{../tables/groundsource_floods/tex}
+\input{\texdir/facts_groundsource.tex}
+
+\setbeamertemplate{section in toc}[sections numbered]
+\setbeamertemplate{subsection in toc}[subsections numbered]
+
+\newcommand{\secsamplenote}{}
+\newcommand{\setsecsample}[1]{\renewcommand{\secsamplenote}{#1}}
+
+\setbeamertemplate{section page}{%
+  \centering
+  {\usebeamerfont{section title}\usebeamercolor[fg]{section title}%
+   \Large\insertsectionnumber.~\insertsectionhead\par}
+  \ifx\secsamplenote\empty\else
+    \vspace{0.65em}{\footnotesize\color{Gray}\Tt{\textbf{Sample:}}~\secsamplenote\par}%
+  \fi}
+
+\setbeamertemplate{subsection page}{%
+  \centering
+  {\usebeamerfont{section title}\usebeamercolor[fg]{section title}%
+   \large\insertsectionnumber.\insertsubsectionnumber~\insertsubsectionhead\par}
+  \vspace{0.40em}{\small\color{Gray}\insertsectionhead\par}%
+  \ifx\secsamplenote\empty\else
+    \vspace{0.50em}{\footnotesize\color{Gray}\Tt{\textbf{Sample:}}~\secsamplenote\par}%
+  \fi}
+\AtBeginSubsection[]{%
+  \begin{frame}[plain,noframenumbering]
+    \subsectionpage
+  \end{frame}}
+
+\newcommand{\sampletag}[1]{%
+  {\raggedright\scriptsize{\color{Gray}\Tt{\textbf{Sample:}} #1}\par}\vspace{0.08em}}
+\newcommand{\raintag}[1]{\;\textbar\;\Tt{\textbf{Rain:}}~#1}
+
+\newcommand{\figslide}[3]{%
+  \sampletag{#1}%
+  \centering
+  \includegraphics[width=\linewidth,height=0.53\textheight,keepaspectratio]{#2}
+
+  \vspace{0.08em}
+  \raggedright\footnotesize
+  \begin{itemize}\setlength{\itemsep}{0.08em}
+    #3
+  \end{itemize}}
+
+\title{Validating Extreme Rainfall Against Groundsource Floods}
+\subtitle{ERA5-Land vs.\ CHIRPS, pluvial deluges, and fluvial flow across \FactNCountries{} countries (\FactNUnits{} admin units, 2000--2025)}
+\author{Tom Bearpark}
+\date{\today}
+
+\begin{document}
+
+% ----------------------------------------------------------------------------
+\begin{frame}
+  \titlepage
+\end{frame}
+
+% ----------------------------------------------------------------------------
+\begin{frame}{Executive summary}
+  \small
+  \begin{itemize}\setlength{\itemsep}{0.75em}
+    \item \textbf{Flood benchmark}: Groundsource yields \textbf{\FactMainEpisodes{} news-reported flood episodes} across \textbf{\FactNCountries{} countries} (2000--2025).
+    \item \textbf{CHIRPS beats ERA5 in the tail}: ERA5 misses \Cc{\textbf{\FactEraMissHunPct{}\%}} of CHIRPS $\ge 100\,$mm storms and creates false Andean peaks; \textbf{CHIRPS dominates} joint flood regressions.
+    \item \textbf{Tail \& multi-day shape matter}: Routine $>p_{99}$ days are \textbf{98\% flood-free}; pairing CHIRPS \texttt{Poly 3} with \textbf{max 3-day rain} or a \textbf{local $p_{99}$ hinge} best predicts monthly floods.
+    \item \textbf{Rivers matter alongside rain}: Routed upstream flow rivals local rain overall and dominates (\Cc{\textbf{1.68$\times$}}) in urban floodplains.
+  \end{itemize}
+\end{frame}
+
+% ----------------------------------------------------------------------------
+\begin{frame}{Roadmap: daily validation (Secs.\ 1--5) vs.\ monthly collapse (Sec.\ 6)}
+  \scriptsize
+  \renewcommand{\arraystretch}{1.12}
+  \resizebox{\linewidth}{!}{%
+  \begin{tabular}{@{}>{\raggedright\arraybackslash}p{2.5cm}>{\raggedright\arraybackslash}p{5.5cm}>{\raggedright\arraybackslash}p{5.7cm}@{}}
+    \toprule
+    \textbf{Dimension} & \textbf{Sections 1--5: Global Daily \& Hydro Validation} & \textbf{Section 6: Monthly Collapse on \texttt{03\_panel}} \\
+    \midrule
+    \textbf{Named samples} &
+      \textbf{Secs.\ 1--3}: \textbf{Full Sample} (21 countries, \FactNUnits{} units). \newline
+      \textbf{Secs.\ 4--5}: \textbf{CHIRPS Global Sample} (20 countries, \FactCHIRPSUnits{} units). &
+      \textbf{Sec.\ 6.1}: \textbf{Monthly Deaths Sample} (12 ISOs) \& \textbf{Monthly Deaths CHIRPS Sample} (11 ISOs). \newline
+      \textbf{Sec.\ 6.2}: \textbf{Monthly Deaths CHIRPS Sample} (11 ISOs). \\
+    \textbf{Rainfall data} &
+      \textbf{Sec.\ 1}: None on catalog slides (GS flood polygons only). \newline
+      \textbf{Secs.\ 2--3}: \textbf{ERA5-Land} ($0.1^\circ$) $[+$\,ERA5 D8 river flow$]$. \newline
+      \textbf{Secs.\ 4--5}: \textbf{ERA5-Land} vs.\ \textbf{CHIRPS v2.0} ($0.05^\circ$) \& $\pm 1\,$d confirmed. &
+      \textbf{Sec.\ 6.1}: \textbf{ERA5-Land} ($0.1^\circ$) vs.\ \textbf{CHIRPS v2.0} ($0.05^\circ$). \newline
+      \textbf{Sec.\ 6.2}: \textbf{CHIRPS v2.0} ($0.05^\circ$) only (26 functional forms). \\
+    \textbf{Resolution} &
+      \textbf{Daily admin-day} (\FactNAdminDaysM{}M / 183.6M days) + monthly roll-ups (6.21M / 6.03M unit-mo). &
+      \textbf{Monthly unit-month} ($N = 3.38\text{M}$ post-2000; $N = 3.35\text{M}$ with CHIRPS). \\
+    \textbf{Fixed effects} &
+      Daily: \texttt{unit $\times$ ym} FE. Monthly: \texttt{unit $\times$ mo} $+$ \texttt{country $\times$ ym} (Sec.\ 3) or \texttt{ADM1 $\times$ ym} (Secs.\ 4--5) $+$ $T, T^2$. &
+      Exact \texttt{03\_panel} setup: \texttt{unit $\times$ mo + ADM1 $\times$ ym} FE + quartic temp (\texttt{lag 0+1}) + wind. \\
+    \bottomrule
+  \end{tabular}}
+
+  \vspace{0.22em}
+  \raggedright\scriptsize
+  Every regression in Sections~2--6 tests \textbf{Rain (and River Flow) $\to$ Groundsource Floods}; each slide header states both \textbf{Sample} and \textbf{Rain} data.
+\end{frame}
+
+% ----------------------------------------------------------------------------
+\begin{frame}{Contents}
+  \footnotesize
+  \tableofcontents
+\end{frame}
+
+% ============================================================================
+\setsecsample{\textbf{Full Sample} (21 countries, \FactNUnits{} units, 2000--2025)\raintag{\textbf{None} on catalog slides (GS polygons); sample mapping at end}}
+\section{Groundsource Catalog \& Named Analysis Samples}
+% ============================================================================
+
+\begin{frame}{Groundsource details}
+  \sampletag{Global Groundsource catalog (150+ countries, 2000--2026)\raintag{\textbf{None} (news-extracted flood polygons only)}}
+  \vspace{0.15em}
+  \footnotesize
+  \textbf{How Groundsource is built}
+  \begin{enumerate}\setlength{\itemsep}{0.20em}
+    \item \textbf{Gemini} reads \textbf{7.5 million} news articles; \textbf{5 million} report an actual flood.
+    \item It pulls out the \textbf{dates} and the \textbf{places named as flooded} (a street, a suburb, a district).
+    \item Google's place database gives each its \textbf{outline}, or a \textbf{buffer around a point}.
+  \end{enumerate}
+
+  \vspace{0.30em}
+  \textbf{Features}
+  \begin{itemize}\setlength{\itemsep}{0.20em}
+    \item \textbf{Shapes repeat exactly.} Mumbai's 4,501 events use only 711 shapes; \textbf{93\%} of events share theirs with another event. Worldwide it is \textbf{81\%}.
+    \item \textbf{Repeated shapes are known places:} suburbs, junctions, and districts.
+    \item \textbf{26 shapes} are the same 210\,m diamond around different points: pins on a map (349 events).
+  \end{itemize}
+
+  \vspace{0.30em}
+  \Cc{\textbf{A polygon's size is the size of the place, not of the flood specifically.}}
+
+  \vfill
+  {\scriptsize\color{Gray}Source: Mayo et al.\ (2026), \emph{``Groundsource: A Dataset of Flood Events from News,''} Google's EarthArXiv preprint; not peer reviewed.}
+\end{frame}
+
+\begin{frame}{Groundsource flood catalog \& post-2019 news surge}
+  \figslide{\textbf{Full Sample} (21 countries, \FactNUnits{} admin units, 2000--2025)\raintag{\textbf{None} (Groundsource flood polygons only)}}{fig_deck_01_coverage_trends.pdf}{%
+    \item \textbf{2.65M geocoded polygons} (80+ languages; median $2.1\,$km$^2$) collapsed into \textbf{Main} ($\le 1{,}000\,$km$^2$, \FactMainEpisodes{} episodes) and \textbf{Hyper-local} ($\le 50\,$km$^2$, \FactLocalEpisodes{}) tiers.
+    \item Post-2019 online news growth and cross-country reporting differences motivate saturated unit $\times$ time fixed effects.}
+\end{frame}
+
+\begin{frame}{Africa news gap}\label{main:coverage}
+  \sampletag{\textbf{Full Sample} (top 10 countries $+$ \texttt{BWA} \& \texttt{CPV}, 2000--2025)\raintag{\textbf{None} (Groundsource flood polygons only)}}
+  \vspace{0.10em}
+  \centering
+  \resizebox*{!}{0.56\textheight}{\input{\texdir/tab_top_countries.tex}}
+
+  \vspace{0.20em}
+  \raggedright\scriptsize
+  \texttt{BWA} (0.01 ep./unit-yr) and \texttt{CPV} (0.12) illustrate sparse African digital-press coverage, absorbed by \texttt{unit $\times$ ym} / \texttt{unit $\times$ mo} FEs.
+  \hfill \hyperlink{app:countries}{\beamergotobutton{All 21 countries}}
+\end{frame}
+
+\begin{frame}{Four named analysis samples used in this deck}
+  \sampletag{All 21 study countries (1985--2025)\raintag{\textbf{ERA5-Land ($0.1^\circ$)} in 21 ISOs; \textbf{CHIRPS v2.0 ($0.05^\circ$)} in 20 ISOs ($50^\circ$S--$50^\circ$N)}}
+  \centering
+  \includegraphics[width=\linewidth,height=0.47\textheight,keepaspectratio]{fig_deck_01b_sample_overlap.pdf}
+
+  \vspace{0.08em}
+  \raggedright\scriptsize
+  \begin{itemize}\setlength{\itemsep}{0.10em}
+    \item \textbf{1.\ Full Sample} (\emph{Secs.\ 2--3}; \textbf{ERA5-Land}): \textbf{21 ISOs}, \textbf{\FactNUnits{} units}, \textbf{\FactNAdminDaysM{}M days} / \textbf{6.21M unit-mo} (\textbf{D8-Flow Subset} = 20 ISOs excl.\ \texttt{FRA}, $+$ ERA5 D8 flow).
+    \item \textbf{2.\ CHIRPS Global Sample} (\emph{Secs.\ 4--5}; \textbf{CHIRPS vs.\ ERA5-Land}): \textbf{20 ISOs} in $50^\circ$S--$50^\circ$N (excl.\ \texttt{CAN} \& $>50^\circ$N EU), \textbf{\FactCHIRPSUnits{} units}, \textbf{183.6M days} / \textbf{6.03M unit-mo}.
+    \item \textbf{3.\ Monthly Deaths Sample} (\emph{Sec.\ 6.1}; \textbf{ERA5-Land}): \textbf{12 \texttt{03\_panel} ISOs}, \textbf{\FactTPUnits{} units}, \textbf{3.38M post-2000 unit-mo} (100\% GS match).
+    \item \textbf{4.\ Monthly Deaths CHIRPS Sample} (\emph{Secs.\ 6.1--6.2}; \textbf{CHIRPS} $[+$ \textbf{ERA5} in 6.1$]$): \textbf{11 ISOs} (excl.\ \texttt{FRA}), \textbf{\FactTPChirpsUnits{} units}, \textbf{3.35M post-2000 unit-mo}.
+  \end{itemize}
+\end{frame}
+
+% ============================================================================
+\setsecsample{\textbf{Full Sample} (21 countries, \FactNUnits{} units, \FactNAdminDaysM{}M admin-days)\raintag{\textbf{ERA5-Land ($0.1^\circ$)} daily pop.-weighted rain}}
+\section{Daily Rainfall \texorpdfstring{$\to$}{to} Floods \& Lag Dynamics}
+% ============================================================================
+
+\begin{frame}{How a flood ``Episode'' is defined \& identified}\label{main:epdef}
+  \sampletag{\textbf{Full Sample} (21 countries, \FactNUnits{} units, 2000--2025)\raintag{Steps 1--3: \textbf{None} (GS polygons); Step 4 ($R_{i,d}$): \textbf{ERA5-Land ($0.1^\circ$)}}}
+  \footnotesize
+  \begin{enumerate}\setlength{\itemsep}{0.32em}
+    \item \textbf{Polygon-to-admin match}: Event $e$ (polygon $G_e$, area $A_e$, start date $s_e$) matches unit $i$ in the \textbf{Main tier} if $A_e \le 1{,}000\,$km$^2$ and either its interior rep-point $\text{pt}(G_e) \in P_i$ or overlap $\ge 10\%$ of $|G_e|$ or $|P_i|$ (\textbf{Hyper-local}: $A_e \le 50\,$km$^2$ rep-pt; \textbf{All}: $A_e \le 5{,}000\,$km$^2$).
+    \item \textbf{Binary daily onset}: $\text{Onset}_{i,d} = \mathbb{1}\{\text{matched events starting day } d \ge 1\}$ (1 and 50 same-day articles both count once).
+    \item \textbf{3-day quiet-window cooldown} (deduplicating follow-up press echoes; \textbf{\FactMainEpisodes{}} Main episodes):
+      \[
+        \Cc{\text{Episode}_{i,d}} = \mathbb{1}\!\Big\{\text{Onset}_{i,d} = 1 \;\wedge\; \sum_{k=1}^{3} \text{Onset}_{i,d-k} = 0\Big\},
+        \qquad \text{Episodes}_{i,y,m} = \sum_{d \in (y,m)} \text{Episode}_{i,d}
+      \]
+    \item \textbf{Daily identification}: Exact conditional Poisson within \texttt{unit $\times$ year $\times$ month} FE ($\alpha_{i,y,m}$, ADM1-clustered SEs):
+      \[
+        \E\big[\text{Episode}_{i,d} \;\big|\; R_{i,d},\, \alpha_{i,y,m}\big]
+        = \exp\!\Big(\sum_{b} \beta_b \,\mathbb{1}\{R_{i,d} \in \text{Bin}_b\} + \alpha_{i,y,m}\Big)
+      \]
+  \end{enumerate}
+  \hfill \hyperlink{app:dailyid}{\beamergotobutton{Computation \& weighted-LPM details}}
+\end{frame}
+
+\begin{frame}{Daily flood response across absolute mm bins}\label{main:mmbins}
+  \figslide{\textbf{Full Sample} (21 countries, \FactNUnits{} units, \FactNAdminDaysM{}M days)\raintag{\textbf{ERA5-Land ($0.1^\circ$)} daily rain}}{fig_deck_02a_mm_bins.pdf}{%
+    \item Same-day flood-onset risk rises monotonically from \textbf{\FactDryOnsetPct{}\%/d} (dry) to \textbf{\FactFiftyRR{}$\times$} ($50$--$75\,$mm), \textbf{\FactHundredRR{}$\times$} ($100$--$150\,$mm), and \Cc{\textbf{\FactOneFiftyRR{}$\times$}} ($150+$\,mm).
+    \item In 2020--25, \textbf{\FactOneFiftyRecentPct{}\%} of $150+$\,mm admin-days trigger a reported flood episode on that exact day.
+      \hfill \hyperlink{app:mmtable}{\beamergotobutton{Exact bin table}}}
+\end{frame}
+
+\begin{frame}{Why $p_{99}$ dilutes floods vs.\ local $p_{99.9}$ \& RL$_{10}$}
+  \figslide{\textbf{Full Sample} (21 countries, \FactNAdminDaysM{}M days; 1981--2010 baseline)\raintag{\textbf{ERA5-Land ($0.1^\circ$)} daily rain}}{fig_deck_02b_rel_thresholds.pdf}{%
+    \item \textbf{98.3\% of $p_{99}$--$p_{99.9}$ days} (98.2\% of all $>p_{99}$ days) \textbf{have no reported flood} (\FactPnnOnsetPct{}\%/d, mean \FactPnnMeanMM{}\,mm, RR $=\FactPnnRR{}\times$).
+    \item Moving to \textbf{$p_{99.9}$--RL$_{10}$} (\FactPnnnOnsetPct{}\%/d) and \Cc{\textbf{$>$1-in-10-yr days}} (\FactRLTenOnsetPct{}\%/d, RR $=\FactRLTenRR{}\times$) more than doubles daily flood conversion.}
+\end{frame}
+
+\begin{frame}{Joint distributed-lag dynamics ($t-10$ to $t+17$)}
+  \figslide{\textbf{Full Sample} (21 countries, \FactNAdminDaysM{}M days, joint 28-day window)\raintag{\textbf{ERA5-Land ($0.1^\circ$)} daily rain}}{fig_deck_03_distributed_lags.pdf}{%
+    \item Pre-storm leads $t-10\dots t-6$ are near-zero; onset peaks sharply on \textbf{day $t$} ($4.35\times$ hyper-local, $3.99\times$ main per $+50\,$mm) with $t\pm 1$ UTC-straddling spillover.
+    \item A post-onset dip at $t+2\dots t+3$ reflects the 3-day episode cooldown, followed by a modest downstream riverine tail across $t+4\dots t+14$.}
+\end{frame}
+
+% ============================================================================
+\setsecsample{\textbf{Full Sample} (21 ISOs) \& \textbf{D8-Flow Subset} (20 ISOs excl.\ \texttt{FRA})\raintag{\textbf{ERA5-Land ($0.1^\circ$)} rain $+$ \textbf{ERA5-Land D8 routed flow}}}
+\section{Spatial Heterogeneity, Pluvial Rain \& Fluvial Flow}
+% ============================================================================
+
+\begin{frame}{Estimating spatial \& hydrological heterogeneity}
+  \sampletag{\textbf{Full Sample} (\FactTraitUnits{} units) \& \textbf{D8-Flow Subset} (20 ISOs)\raintag{\textbf{ERA5-Land ($0.1^\circ$)} rain (Eqs.\ 1--2) $+$ \textbf{ERA5 D8 flow} (Eq.\ 2)}}
+  \footnotesize
+  Static traits $X_i$ are transformed into \textbf{within-country percentile ranks} centered at the national median, $\tilde{r}_i = \text{Rank}_{c(i)}(X_i) - 0.5 \in (-0.5, +0.5)$:
+  \begin{enumerate}\setlength{\itemsep}{0.45em}
+    \item \textbf{Daily rain-sensitivity interaction} (absorbing baseline urban news density via $\alpha_{i,y,m}$):
+      \[
+        \E\big[\text{Episode}_{i,d} \;\big|\; R_{i,d}^{(3\text{d})},\, \tilde{r}_i,\, \alpha_{i,y,m}\big]
+        = \exp\!\Big(\beta_0 \,\frac{R_{i,d}^{(3\text{d})}}{50}
+          + \Cc{\beta_1} \Big(\frac{R_{i,d}^{(3\text{d})}}{50} \times \tilde{r}_i\Big)
+          + \alpha_{i,y,m}\Big)
+      \]
+      where $\Cc{\beta_1}$ is the \textbf{$p_{100} - p_0$ within-country log-RR slope difference} per $+50\,$mm of 3-day rain.
+    \item \textbf{Monthly pluvial rain vs.\ fluvial river inflow} (within-unit SD-standardised $z_{i,y,m}^{\text{loc}}$ and $z_{i,y,m}^{\text{up}}$):
+      \[
+        \E\big[\text{Episodes}_{i,y,m}\big]
+        = \exp\!\Big(
+          \big(\gamma_{\text{loc}} + \boldsymbol{\theta}_{\text{loc}}'\tilde{\mathbf{r}}_i\big)\, \Tt{z_{i,y,m}^{\text{loc}}}
+          + \big(\gamma_{\text{up}} + \boldsymbol{\theta}_{\text{up}}'\tilde{\mathbf{r}}_i\big)\, \Cc{z_{i,y,m}^{\text{up}}}
+          + f(T_{i,y,m}) + \mu_{i,m} + \delta_{c(i),y,m}
+        \Big)
+      \]
+      with quadratic temperature $f(T_{i,y,m})$, estimated jointly across $\tilde{\mathbf{r}}_i = (\text{Urban}, \text{HAND}{<}5\text{m}, \text{Wettest day}, \log\text{GDPpc})$ and in 4 \texttt{Urban $\times$ HAND} groups.
+  \end{enumerate}
+\end{frame}
+
+\begin{frame}{Urban news density vs.\ climate adaptation}
+  \figslide{\textbf{Full Sample} (\FactTraitUnits{} trait units, \FactTraitDaysM{}M days)\raintag{\textbf{ERA5-Land ($0.1^\circ$)} 3-day rain}}{fig_deck_05_urban_and_traits.pdf}{%
+    \item \textbf{Panel A}: Urban units report \textbf{$3.5\times$ more floods on dry days} (0.105\% vs.\ 0.030\%), inflating additive $+$\,pp curves ($+4.30$ vs.\ $+3.06\,$pp at $150+$\,mm).
+    \item \textbf{Panel B}: In proportional \texttt{fepois} ($\alpha_{i,y,m}$), high dry-day baselines ($42\times$ vs.\ $104\times$) slightly flatten urban/floodplain log-RRs; \Cc{\textbf{dry climates are much steeper}} (\texttt{wettest\_day}: $\mathbf{\FactAdaptInter{}}$).}
+\end{frame}
+
+\begin{frame}{Pluvial rain vs.\ fluvial river inflow across terrain}\label{main:flowmech}
+  \figslide{\textbf{Full Sample --- D8-Flow Subset} (A: 20 ISOs; B: 19 ISOs, \FactFlowTraitUnits{} units)\raintag{\textbf{ERA5-Land ($0.1^\circ$)} monthly rain $+$ \textbf{D8 routed flow}}}{fig_deck_07_flow_mechanisms.pdf}{%
+    \item \textbf{Panel A}: Upstream inflow accounts for \textbf{\FactFpLargeUpShare{}\%--\FactFpMainUpShare{}\%} of joint flood signal across every footprint tier.
+    \item \textbf{Panel B}: Upland units respond $\sim 1{:}1$, whereas \Cc{\textbf{urban riverine floodplains (\texttt{HAND $<5\,$m}) respond $1.68\times$ more to upstream flow}}.
+      \hfill \hyperlink{app:monflow}{\beamergotobutton{Pooled flow}}~\hyperlink{app:flowhet}{\beamergotobutton{4-trait table}}}
+\end{frame}
+
+% ============================================================================
+\setsecsample{\textbf{CHIRPS Global Sample} (20 ISOs in $50^\circ$S--$50^\circ$N, \FactCHIRPSUnits{} units)\raintag{\textbf{ERA5-Land ($0.1^\circ$)} vs.\ \textbf{CHIRPS v2.0 ($0.05^\circ$)}}}
+\section{ERA5 vs.\ CHIRPS in the Extreme Tail}
+% ============================================================================
+
+\begin{frame}{ERA5-Land vs.\ CHIRPS agreement collapses in the tail}
+  \figslide{\textbf{CHIRPS Global Sample} (20 ISOs, \FactCHIRPSUnits{} units, 183.6M days)\raintag{\textbf{ERA5-Land ($0.1^\circ$)} vs.\ \textbf{CHIRPS v2.0 ($0.05^\circ$)}}}{fig_deck_04a_era5_chirps_tail_collapse.pdf}{%
+    \item \textbf{Panel A}: Products agree on monthly totals ($r=0.75$, within-FE \FactCorWithinTot{}), but within-FE $r$ drops to \Cc{\textbf{\FactCorWithinHun{}}} at $\ge 100\,$mm (\textbf{\FactJaccardHunPct{}\%} $\pm 1\,$d overlap).
+    \item \textbf{Panel B}: \textbf{\FactSmoothLtFiftyPct{}\%} of CHIRPS $150+$\,mm days have ERA5 $<50\,$mm yet flood strongly; ERA5 blow-ups at low CHIRPS are flat.}
+\end{frame}
+
+\begin{frame}{ERA5's two tail errors: missed storms \& Andean phantoms}\label{main:confirm}
+  \figslide{\textbf{CHIRPS Global Sample} (20 ISOs, \FactCHIRPSUnits{} units, 183.6M days)\raintag{\textbf{ERA5-Land ($0.1^\circ$)} vs.\ \textbf{CHIRPS v2.0 ($0.05^\circ$)} ($\pm 1\,$d)}}{fig_deck_10_era5_chirps_confirmation.pdf}{%
+    \item \textbf{Panel A}: ERA5 misses \Cc{\textbf{\FactEraMissHunPct{}\%}} of CHIRPS $\ge 100\,$mm days, while \textbf{\FactEraPhantomPct{}\%} of ERA5 $\ge 100\,$mm days have CHIRPS $<25\,$mm (\texttt{COL}: \Cc{\FactColPhantomPct{}\%}).
+    \item \textbf{Panel B}: Cordillera ERA5 phantoms carry \textbf{null flood risk} ($\FactCordPhantomRR{}\times$, $p=0.21$) vs.\ \Tt{\textbf{\FactGlobalConfirmRR{}$\times$}} when confirmed ($\pm 1\,$d).
+      \hfill \hyperlink{app:confirm}{\beamergotobutton{Country phantom table}}}
+\end{frame}
+
+\begin{frame}{Head-to-head flood horse-race: \texttt{Flood $\sim$ ERA5 + CHIRPS}}\label{main:monhr}
+  \figslide{\textbf{CHIRPS Global Sample} (20 ISOs, \FactCHIRPSUnits{} units, 6.03M unit-mo)\raintag{\textbf{ERA5-Land ($0.1^\circ$)} $+$ \textbf{CHIRPS v2.0 ($0.05^\circ$)} joint}}{fig_deck_04b_monthly_horserace.pdf}{%
+    \item \textbf{Panel A}: Entered jointly in LPM, \Cc{\textbf{CHIRPS dominates ERA5 across every extreme measure}} (partial $F = 45$--$162$ vs.\ $14$--$62$).
+    \item \textbf{Panel B}: Single-product CHIRPS adds \textbf{$+37\%$ to $+77\%$ more Poisson log-likelihood} on totals, maxima, local tails, and cubics.
+      \hfill \hyperlink{app:ctryfig}{\beamergotobutton{Country plot}}~\hyperlink{app:ctryhr}{\beamergotobutton{20-country table}}}
+\end{frame}
+
+% ============================================================================
+\setsecsample{\textbf{CHIRPS Global Sample} (20 ISOs, \FactCHIRPSUnits{} units, 6.03M unit-mo)\raintag{\textbf{CHIRPS v2.0}, \textbf{ERA5-Land}, $\pm 1\,$d \textbf{Confirmed} \& \textbf{ERA5 D8 flow}}}
+\section{Candidate Rain Specs \& Vulnerability Covariates}
+% ============================================================================
+
+\begin{frame}{Section 5 specification summary}
+  \sampletag{\textbf{CHIRPS Global Sample} (20 ISOs, \FactCHIRPSUnits{} units)\raintag{\textbf{CHIRPS v2.0}, \textbf{ERA5-Land}, $\pm 1\,$d \textbf{Confirmed} \& \textbf{ERA5 D8 flow}}}
+  \vspace{0.05em}
+  \centering
+  \footnotesize
+  \renewcommand{\arraystretch}{1.10}
+  \resizebox{0.96\linewidth}{!}{\input{\texdir/tab_sec5_specs.tex}}
+\end{frame}
+
+\begin{frame}{Candidate extreme-rainfall forms \& upstream flow}\label{main:rainspecs}
+  \figslide{\textbf{CHIRPS Global Sample} (6.03M unit-mo; 19 D8-flow ISOs in B)\raintag{\textbf{CHIRPS}, \textbf{ERA5-Land}, $\pm 1\,$d \textbf{Confirmed} $+$ \textbf{ERA5 D8 flow}}}{fig_deck_11_rain_specs_horserace.pdf}{%
+    \item \textbf{Panel A}: Routine $>p_{99}$ suffers $3$--$4\times$ flood dilution relative to \textbf{CHIRPS cubics}, \textbf{confirmed RL$_{10}$}, and \Cc{\textbf{confirmed $\ge 100\,$mm}}.
+    \item \textbf{Panel B}: Once confirmed/CHIRPS deluges and upstream flow are included, ERA5-only $\ge 100\,$mm is \textbf{0.000 ($t = -0.01$)}.
+      \hfill \hyperlink{app:modern2020}{\beamergotobutton{Modern news (2020--25)}}}
+\end{frame}
+
+\begin{frame}{Vulnerability-index covariates \& terrain profiles}\label{main:idxflood}
+  \figslide{\textbf{CHIRPS Global Sample} (\FactIdxUnits{} index units)\raintag{\textbf{ERA5} ($>50\,$mm, $p_{99}$), \textbf{CHIRPS} ($p_{99}$) \& $\pm 1\,$d \textbf{Confirmed} ($\ge 100\,$mm, RL$_{10}$)}}{fig_deck_12_index_flood_heterogeneity.pdf}{%
+    \item \textbf{Panel A}: \Cc{\textbf{\texttt{Coastal (<10\,m)}}} raises flooding everywhere ($\FactIdxCoastRLTenPP{}$\,pp at RL$_{10}$); \textbf{\texttt{Unaccustomed}} shifts fixed $>50\,$mm ($\FactIdxUnaccFiftyPP{}$\,pp) but vanishes under local \texttt{RL10} ($\FactIdxUnaccRLTenPP{}$\,pp).
+    \item \textbf{Panel B}: Both \texttt{Rich UC} ($\FactRichUCRLTenPP{}$\,pp) and \texttt{UPC} ($\FactUPCRLTenPP{}$\,pp vs.\ $\FactUPCPnnPP{}$\,pp at $>p_{99}$) flood physically under confirmed deluges.}
+\end{frame}
+
+% ============================================================================
+\setsecsample{\textbf{Monthly Deaths Sample} (12 ISOs) \& \textbf{Monthly Deaths CHIRPS} (11 ISOs)\raintag{\textbf{ERA5-Land ($0.1^\circ$)} vs.\ \textbf{CHIRPS v2.0 ($0.05^\circ$)}}}
+\section{Monthly Collapse \& Functional Forms on \texttt{03\_panel}}
+% ============================================================================
+
+% ----------------------------------------------------------------------------
+\setsecsample{\textbf{Monthly Deaths Sample} (12 ISOs, 3.38M) \& \textbf{Monthly Deaths CHIRPS} (11 ISOs, 3.35M)\raintag{\textbf{ERA5-Land ($0.1^\circ$)} vs.\ \textbf{CHIRPS v2.0 ($0.05^\circ$)}}}
+\subsection{Daily Cubic Polynomials (Poly 3): ERA5-Land vs.\ CHIRPS}
+% ----------------------------------------------------------------------------
+
+\begin{frame}{Monthly collapse \& \texttt{Poly 3} setup on \texttt{03\_panel\_full\_rainfall}}\label{main:tpcollapse}
+  \sampletag{\textbf{Monthly Deaths} (12 ISOs, 3.38M) \& \textbf{CHIRPS} (11 ISOs, 3.35M)\raintag{\textbf{ERA5-Land ($0.1^\circ$)} vs.\ \textbf{CHIRPS v2.0 ($0.05^\circ$)} grid-cell \texttt{Poly 3}}}
+  \footnotesize
+  \begin{itemize}\setlength{\itemsep}{0.45em}
+    \item \textbf{1:1 unit-month join}: Daily Groundsource episodes collapsed to \texttt{(admin\_code, year, month)}, matching \textbf{100\%} of post-2000 unit-months across all \textbf{\FactTPUnits{} units} (\FactTPEpisodes{} flood episodes in \FactTPFloodMoPct{}\% of unit-months).
+    \item \textbf{Exact \texttt{03\_panel} controls \& FEs}: Quartic daily temperature $f_4(T_{i,t})$ (\texttt{lag 0+1}), wind controls $\mathbf{W}_{i,t}$, and Saturated FE ($\mu_{i,m} + \delta_{\tilde{s}(i),y,m}$, ADM1-clustered SEs).
+    \item \textbf{Joint daily cubic (\texttt{Poly 3}) flood horse-race} (\texttt{ERA5-Land} $P^{(1..3)}$ vs.\ \texttt{CHIRPS} $C^{(1..3)}$, $P_{i,t-\ell}^{(r)} = \sum_{d \in t-\ell} \frac{R_{i,d}^{r}}{30 \cdot 100^{r}}$):
+      \[
+        \text{Flood}_{i,y,m} = \sum_{\ell=0}^{1}\sum_{r=1}^{3} \phi_{r,\ell}^{\text{ERA5}} P_{i,t-\ell}^{(r)}
+          + \sum_{\ell=0}^{1}\sum_{r=1}^{3} \phi_{r,\ell}^{\text{CHIRPS}} C_{i,t-\ell}^{(r)}
+          + f_4(T_{i,t}) + \mathbf{W}_{i,t} + \mu_{i,m} + \delta_{\tilde{s}(i),y,m} + \varepsilon_{i,y,m}
+      \]
+  \end{itemize}
+  \hfill \hyperlink{app:tpcollapse}{\beamergotobutton{12-ISO join table}}
+\end{frame}
+
+\begin{frame}{Joint \texttt{Poly 3} flood horse-race: CHIRPS vs.\ ERA5}\label{main:tppolyhr}
+  \figslide{\textbf{Monthly Deaths CHIRPS Sample} (11 ISOs, \FactTPChirpsUnits{} units, $N =$~\FactTPChirpsNObs{})\raintag{\textbf{ERA5-Land ($0.1^\circ$)} $+$ \textbf{CHIRPS v2.0 ($0.05^\circ$)} joint \texttt{Poly 3}}}{fig_deck_15_temp_panel_joint_poly_horserace.pdf}{%
+    \item \textbf{Panel A}: \Cc{\textbf{CHIRPS $K{=}3$ dominates ERA5}} across unweighted LPM (\Cc{\FactTPJointChirpsPP{}} vs.\ \FactTPJointEraPP{}\,pp at $150\,$mm), pop.-weighted LPM (\Cc{\FactTPJointPopChirpsPP{}} vs.\ \FactTPJointPopEraPP{}\,pp, null!), and Poisson.
+    \item \textbf{Panel B}: Partial Wald $F = \mathbf{\FactTPJointChirpsF{}}$ vs.\ $\mathbf{\FactTPJointEraF{}}$---and \textbf{$\FactTPJointExColChF{}$ vs.\ $\FactTPJointExColEraF{}$ even excluding \texttt{COL} \& \texttt{ECU}}.
+      \hfill \hyperlink{app:tppolysingle}{\beamergotobutton{Single-product \& lags}}~\hyperlink{app:tppolyhr}{\beamergotobutton{Full table}}}
+\end{frame}
+
+% ----------------------------------------------------------------------------
+\setsecsample{\textbf{Monthly Deaths CHIRPS Sample} (11 ISOs excl.\ \texttt{FRA}, \FactTPChirpsUnits{} units, 3.35M unit-mo)\raintag{\textbf{CHIRPS v2.0 ($0.05^\circ$)} only}}
+\subsection{Comparing CHIRPS Extreme-Rainfall Functional Forms}
+% ----------------------------------------------------------------------------
+
+\begin{frame}{CHIRPS continuous \& spline curves vs.\ daily mm bins}
+  \figslide{\textbf{Monthly Deaths CHIRPS Sample} (11 ISOs, \FactTPChirpsUnits{} units, $N =$~\FactTPChirpsNObs{})\raintag{\textbf{CHIRPS v2.0 ($0.05^\circ$)} only}}{fig_deck_16a_chirps_functional_shapes.pdf}{%
+    \item \textbf{Linear ($K{=}1$)} under-predicts deluge tails, whereas \Cc{\textbf{Cubic (\texttt{Poly 3})}} (+\FactSixKThreeDLL{}\,LL) and \Tt{\textbf{3-knot spline}} (+\FactSixSplineDLL{}\,LL) closely track the 9-bin step curve across $0$--$200\,$mm.
+    \item All \textbf{26} tested CHIRPS specifications pass future-month $t+1$ lead placebos ($p \ge \FactSixMinPlaceboP{}$).}
+\end{frame}
+
+\begin{frame}{BIC-penalized fit ($\text{df} = 2\text{--}16$) \& additions over \texttt{Poly 3}}\label{main:chirpsforms}
+  \figslide{\textbf{Monthly Deaths CHIRPS Sample} (11 ISOs, $N =$~\FactTPChirpsNObs{}; Poisson $N =$~426,888)\raintag{\textbf{CHIRPS v2.0 ($0.05^\circ$)} only (26 specs)}}{fig_deck_16b_chirps_functional_fit_and_placebo.pdf}{%
+    \item \textbf{Panel A}: \Cc{\textbf{$K{=}1 + \text{Max 3-day rain}$}} ($\text{df}=4$, BIC-penalised \textbf{\FactSixMaxThreeBIC{}}) and \Cc{\textbf{$>50\,$mm hinge / $K{=}2$ / \texttt{Poly 3}}} (\textbf{\FactSixHingeFiftyBIC{}} to \textbf{\FactSixPolyThreeBIC{}}) beat $K{=}1$; 3-knot spline ($\text{df}=8$) and 9-bin ($\text{df}=16$) lose on BIC.
+    \item \textbf{Panel B}: Over \texttt{Poly 3} ($\text{df}=6$), fixed-mm knots fail BIC; \Tt{\textbf{$+$ local $p_{99}$ hinge}} (\Tt{\textbf{\FactSixAddLocHingeDLL{}\,LL}}, BIC \textbf{\FactSixAddLocHingeBIC{}}) and \Tt{\textbf{$+$ max 3-day rain}} (\Tt{\textbf{\FactSixAddMaxThreeDLL{}\,LL}}, BIC \textbf{\FactSixAddMaxThreeBIC{}}) win.
+      \hfill \hyperlink{app:chirpsforms}{\beamergotobutton{All 26 CHIRPS specs}}}
+\end{frame}
+
+% ----------------------------------------------------------------------------
+\begin{frame}{Conclusions: blueprint for modeling extreme rainfall}
+  \sampletag{Synthesis across all 4 named samples\raintag{\textbf{ERA5-Land ($0.1^\circ$)}, \textbf{CHIRPS v2.0 ($0.05^\circ$)}, $\pm 1\,$d \textbf{Confirmed} \& \textbf{ERA5 D8 flow}}}
+  \scriptsize
+  \renewcommand{\arraystretch}{1.18}
+  \resizebox{\linewidth}{!}{%
+  \begin{tabular}{@{}>{\raggedright\arraybackslash}p{2.9cm}>{\raggedright\arraybackslash}p{4.8cm}>{\raggedright\arraybackslash}p{5.6cm}@{}}
+    \toprule
+    \textbf{Design Choice} & \textbf{What Flood Validation Shows Fails} & \textbf{Validated Modeling Rule} \\
+    \midrule
+    \Cc{\textbf{1. Rainfall product}} &
+      ERA5 misses \textbf{\FactEraMissHunPct{}\%} of CHIRPS $\ge 100\,$mm storms and creates dry-CHIRPS Andean phantoms (\textbf{\FactColPhantomPct{}\%} in \texttt{COL}). &
+      Use \textbf{CHIRPS} (or $\pm 1\,$d cross-product confirmed deluges) across $50^\circ$S--$50^\circ$N; ERA5 partial $F$ is $8\times$ smaller in joint \texttt{Poly 3} LPM. \\
+    \Cc{\textbf{2. Functional form \& \texttt{df}}} &
+      Standalone $>p_{99}$ counts (98.2\% flood-free) and over-parameterised 16-df step bins / 8-df splines (penalised by BIC). &
+      Pair \textbf{grid-cell CHIRPS \texttt{Poly 3}} ($\text{df}=6$) with \textbf{max 3-day rain} ($\FactSixAddMaxThreeDLL{}\,$LL) or a \textbf{local $p_{99}$ hinge} ($\FactSixAddLocHingeDLL{}\,$LL) $+$ \textbf{routed river flow}. \\
+    \Cc{\textbf{3. Heterogeneity covariates}} &
+      Putting \texttt{Unaccustomed} (dry climate) in a vulnerability index---it disappears once thresholds scale to local climate (\texttt{RL10}). &
+      Put climate adaptation in the \emph{local threshold}; \textbf{\texttt{Coastal (<10\,m)}}, \textbf{\texttt{Riverine (HAND <5\,m)}}, and \textbf{\texttt{Urban}} govern physical flood conversion. \\
+    \Cc{\textbf{4. Dynamics \& FEs}} &
+      Unadjusted cross-sections ($3.5\times$ urban dry-day media bias) or single-day contemporaneous-only specs (ignoring multi-day storm \& river lags). &
+      Estimate on \textbf{monthly panels} (\texttt{lag 0+1}) with \texttt{unit $\times$ mo + ADM1 $\times$ ym} FEs, $t+1$ lead placebos, and ADM1-clustered SEs. \\
+    \bottomrule
+  \end{tabular}}
+\end{frame}
+
+% ============================================================================
+\appendix
+\begin{frame}[plain,noframenumbering]
+  \pdfbookmark[1]{Appendix}{appendix_sec}
+  \centering
+  {\usebeamerfont{section title}\usebeamercolor[fg]{section title}%
+   \Large Appendix\par}
+\end{frame}
+% ============================================================================
+
+\begin{frame}{Backup A1: Full 21-country Groundsource summary (\texttt{Full Sample})}\label{app:countries}
+  \sampletag{\textbf{Full Sample} (all 21 countries, \FactNUnits{} units, 2000--2025)\raintag{\textbf{None} (Groundsource flood polygons only)}}
+  \centering
+  \resizebox*{!}{0.69\textheight}{\input{\texdir/tab_all_countries.tex}}
+  \returnfrom{main:coverage}
+\end{frame}
+
+\begin{frame}{Backup A2: Daily within-stratum computation \& weighted LPM (\texttt{Full Sample})}\label{app:dailyid}
+  \sampletag{\textbf{Full Sample} (\FactNAdminDaysM{}M admin-days; \FactActiveStrata{} active unit-months)\raintag{\textbf{ERA5-Land ($0.1^\circ$)} daily rain}}
+  \footnotesize
+  \begin{itemize}\setlength{\itemsep}{0.45em}
+    \item \textbf{Zero-approximation conditional Poisson}: In \texttt{fixest::fepois} with \texttt{unit $\times$ year $\times$ month} FE ($\alpha_{i,y,m}$), strata with zero flood onsets contribute zero to the log-likelihood. Filtering via Arrow pushdown to the \textbf{\FactActiveStrata{} active unit-months} ($N = \FactActiveRowsM{}\text{M}$ rows) recovers the \textbf{exact 188.3M-row full-panel estimates} in $<6\,$GB RAM.
+    \item \textbf{Stratum-weighted full-panel LPM}: Keeping 100\% of active strata ($w=1$) plus a 5\% random sample of zero-flood strata ($w=20$) reproduces exact 188.3M-day unconditional probability jumps to within $0.02\,$pp while absorbing $\alpha_{i,y,m}$.
+  \end{itemize}
+  \returnfrom{main:epdef}
+\end{frame}
+
+\begin{frame}{Backup A3: Exact 188.3M-day mm-bin probabilities, \texttt{fepois} \& LPM (\texttt{Full Sample})}\label{app:mmtable}
+  \sampletag{\textbf{Full Sample} (21 countries, \FactNUnits{} units, \FactNAdminDaysM{}M admin-days)\raintag{\textbf{ERA5-Land ($0.1^\circ$)} daily rain}}
+  \centering
+  \resizebox{0.97\linewidth}{!}{\input{\texdir/tab_daily_mm_bins.tex}}
+  \returnfrom{main:mmbins}
+\end{frame}
+
+\begin{frame}{Backup A4: Monthly extreme-day counts \& pooled river-flow horse-race}\label{app:monflow}
+  \figslide{A: \textbf{Full Sample} (6.21M unit-mo); B: \textbf{D8-Flow Subset} (20 ISOs)\raintag{\textbf{ERA5-Land ($0.1^\circ$)} rain $+$ \textbf{ERA5 D8 flow} (B)}}{fig_deck_06_monthly_and_flow.pdf}{%
+    \item \textbf{Panel A}: Monthly flood jump rises from \textbf{\FactMonPnnPP{}\,pp/d} ($>p_{99}$) to \Cc{\textbf{\FactMonRLTenPP{}\,pp/d}} ($>$1-in-10-yr).
+    \item \textbf{Panel B}: Pooled $+1\,$SD local rain (\Tt{\FactFlowLocalBeta{}}) and $+1\,$SD upstream flow (\Cc{\FactFlowUpBeta{}}) both exceed $t > 18$ jointly.
+      \hfill \hyperlink{main:flowmech}{\beamerreturnbutton{Back}}}
+\end{frame}
+
+\begin{frame}{Backup A5: Joint pluvial \& fluvial interactions across 4 traits (\texttt{Full Sample D8-Flow})}\label{app:flowhet}
+  \sampletag{\textbf{Full Sample --- D8-Flow Subset} (19 ISOs, \FactFlowTraitUnits{} trait units)\raintag{\textbf{ERA5-Land ($0.1^\circ$)} monthly rain $+$ \textbf{D8 routed flow}}}
+  \centering
+  \resizebox{0.90\linewidth}{!}{\input{\texdir/tab_flow_interactions.tex}}
+  \returnfrom{main:flowmech}
+\end{frame}
+
+\begin{frame}{Backup A6: ERA5 $\ge 100\,$mm confirmation \& phantom rates (\texttt{CHIRPS Global Sample})}\label{app:confirm}
+  \sampletag{\textbf{CHIRPS Global Sample} (20 ISOs, \FactCHIRPSUnits{} units, 183.6M days)\raintag{\textbf{ERA5-Land ($0.1^\circ$)} vs.\ \textbf{CHIRPS v2.0 ($0.05^\circ$)} ($\pm 1\,$d)}}
+  \centering
+  \resizebox*{!}{0.61\textheight}{\input{\texdir/tab_confirm_countries.tex}}
+
+  \vspace{0.15em}
+  \raggedright\scriptsize
+  Disjoint 4-bucket daily partition across all 20 countries (2000--2025); \emph{Confirmed} ($\pm 1\,$d) includes both product-peak days of confirmed $\ge 100\,$mm storms.
+  \returnfrom{main:confirm}
+\end{frame}
+
+\begin{frame}{Backup A7: Country-by-country daily $\ge 80\,$mm horse-race \& RL$_{10}$ correlation}\label{app:ctryfig}
+  \figslide{\textbf{CHIRPS Global Sample} (20 ISOs, \FactCHIRPSUnits{} units, 183.6M days)\raintag{\textbf{ERA5-Land ($0.1^\circ$)} vs.\ \textbf{CHIRPS v2.0 ($0.05^\circ$)}}}{fig_deck_04c_country_era5_vs_chirps.pdf}{%
+    \item \textbf{Panel A}: CHIRPS leads in the Andes (\texttt{COL, ECU, PER}) and convective/monsoon panels (\texttt{KOR, USA, CHN, BRA, AUS}).
+    \item \textbf{Panel B}: Cross-unit ERA5 vs.\ CHIRPS \texttt{RL10} correlation is \Cc{\textbf{$r=\FactBraRLTenCor{}$}} in \texttt{BRA}, $+0.08$ in \texttt{CRI}, and $+0.15$ in \texttt{KOR}.
+      \hfill \hyperlink{main:monhr}{\beamerreturnbutton{Back}}}
+\end{frame}
+
+\begin{frame}{Backup A8: 20-country ERA5 vs.\ CHIRPS thresholds \& $\ge 80\,$mm table (\texttt{CHIRPS Global})}\label{app:ctryhr}
+  \sampletag{\textbf{CHIRPS Global Sample} (20 ISOs, \FactCHIRPSUnits{} units, 183.6M days)\raintag{\textbf{ERA5-Land ($0.1^\circ$)} $+$ \textbf{CHIRPS v2.0 ($0.05^\circ$)} joint}}
+  \centering
+  \resizebox*{!}{0.68\textheight}{\input{\texdir/tab_country_era5_vs_chirps.tex}}
+  \returnfrom{main:monhr}
+\end{frame}
+
+\begin{frame}{Backup A9: Candidate rainfall specs in modern digital news (\texttt{CHIRPS Global}, 2020--25)}\label{app:modern2020}
+  \figslide{\textbf{CHIRPS Global Sample} (2000--25 vs.\ 2020--25 modern news)\raintag{\textbf{CHIRPS v2.0}, \textbf{ERA5-Land} \& $\pm 1\,$d \textbf{Confirmed}}}{fig_deck_app_11_modern_news.pdf}{%
+    \item \textbf{Panel A}: Restricting to 2020--25 scales LPM $+$\,pp jumps $\sim 1.3$--$1.8\times$ while preserving the tail-vs.-$p_{99}$ separation.
+    \item \textbf{Panel B}: Within \texttt{UPC} cities (2020--25), CHIRPS cubics and confirmed $>$1-in-10-yr events yield the largest flood jumps.
+      \hfill \hyperlink{main:rainspecs}{\beamerreturnbutton{Back}}}
+\end{frame}
+
+\begin{frame}{Backup A10: Unit-month Groundsource collapse (\texttt{Monthly Deaths Sample}, 12 ISOs)}\label{app:tpcollapse}
+  \sampletag{\textbf{Monthly Deaths Sample} (12 ISOs, \FactTPUnits{} units)\raintag{\textbf{ERA5-Land ($0.1^\circ$)} (12 ISOs) \& \textbf{CHIRPS v2.0 ($0.05^\circ$)} (11 ISOs)}}
+  \centering
+  \resizebox{0.94\linewidth}{!}{\input{\texdir/tab_temp_panel_collapse.tex}}
+
+  \vspace{0.20em}
+  \raggedright\scriptsize
+  Groundsource matches \textbf{100\%} of post-2000 unit-months ($N = 3{,}379{,}400$) across all 12,375 units in \texttt{03\_panel\_full\_rainfall.parquet}; rates $<100\%$ reflect pre-2000 panel years.
+  \returnfrom{main:tpcollapse}
+\end{frame}
+
+\begin{frame}{Backup A11: Single-product \texttt{Poly 3} curves \& lag/placebo anatomy}\label{app:tppolysingle}
+  \figslide{\textbf{Monthly Deaths} (12 ISOs) \& \textbf{CHIRPS} (11 ISOs)\raintag{\textbf{ERA5-Land ($0.1^\circ$)} vs.\ \textbf{CHIRPS v2.0 ($0.05^\circ$)} single-product \texttt{Poly 3}}}{fig_deck_14_poly_to_flood_curves.pdf}{%
+    \item \textbf{Panel A}: Response concentrates in same-month \texttt{lag 0} with modest \texttt{lag 1} spillover and a flat $t+1$ lead placebo.
+    \item \textbf{Panel B}: Native 12-ISO ERA5 $K{=}3$ bends down in the tail (\FactTPSOneEraPP{}\,pp at $150\,$mm; ex-\texttt{COL/ECU}: \FactTPSOneExColPP{}\,pp), whereas CHIRPS rises monotonically (\Cc{\FactTPSOneChirpsPP{}\,pp}).
+      \hfill \hyperlink{main:tppolyhr}{\beamerreturnbutton{Back}}}
+\end{frame}
+
+\begin{frame}{Backup A12: Single \& joint daily polynomial $\to$ flood horse-races (\texttt{Monthly Deaths CHIRPS})}\label{app:tppolyhr}
+  \sampletag{\textbf{Monthly Deaths CHIRPS Sample} (11 ISOs, \FactTPChirpsUnits{} units, $N =$~\FactTPChirpsNObs{})\raintag{\textbf{ERA5-Land ($0.1^\circ$)} vs.\ \textbf{CHIRPS v2.0 ($0.05^\circ$)}}}
+  \centering
+  \resizebox{0.96\linewidth}{!}{\input{\texdir/tab_temp_panel_poly_horserace.tex}}
+
+  \vspace{0.18em}
+  \raggedright\scriptsize
+  Evaluated at 1 day of $150\,$mm or $200\,$mm vs.\ $0\,$mm (cumulative \texttt{lag 0+1}) under \texttt{admin\_code\^{}month + fe\_adm1\^{}year\_month} Saturated FE + quartic temp + wind (ADM1 SEs).
+  \returnfrom{main:tppolyhr}
+\end{frame}
+
+\begin{frame}{Backup A13: All 26 CHIRPS functional forms with \texttt{df} \& BIC (\texttt{Monthly Deaths CHIRPS})}\label{app:chirpsforms}
+  \sampletag{\textbf{Monthly Deaths CHIRPS Sample} (11 ISOs, $N =$~\FactTPChirpsNObs{}; Poisson $N =$~426,888)\raintag{\textbf{CHIRPS v2.0 ($0.05^\circ$)} only}}
+  \centering
+  \resizebox*{!}{0.63\textheight}{\input{\texdir/tab_temp_panel_chirps_forms.tex}}
+
+  \vspace{0.15em}
+  \raggedright\scriptsize
+  Total $\text{df} = 2\times(\text{df/lag})$; $\Delta\text{BIC} = -2\Delta\text{LL} + \text{df}\cdot\ln(426{,}888)$; \textbf{BIC vs.\ $K{=}1$} $= -\frac{1}{2}(\text{BIC}_m - \text{BIC}_{K=1})$.
+  \returnfrom{main:chirpsforms}
+\end{frame}
+
+\end{document}

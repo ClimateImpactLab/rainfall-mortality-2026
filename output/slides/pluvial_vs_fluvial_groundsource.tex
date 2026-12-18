@@ -1,0 +1,164 @@
+%============================================================================%
+% Pluvial Rainfall vs. Fluvial Upstream Routed Flow in Groundsource Floods
+%
+% Self-contained 4-slide coauthor brief covering:
+%   Slide 1: Data (Groundsource flood tiers, prepflow.py upstream inflow, traits)
+%   Slide 2: Method & Exact Estimating Equations (standardisation, FEs, interactions)
+%   Slide 3: Results (footprint tiers, 2x2 Urban x HAND<5m archetypes, 4-trait model)
+%   Slide 4: Conclusions & Implications for Hydro-Climate Flood Modeling
+%
+% Asset script: adhoc/groundsource_floods/08a_pluvial_fluvial_brief_assets.R
+% Compile from output/slides/:
+%   export PATH=/software/texlive-2023/bin/x86_64-linux:$PATH
+%   pdflatex pluvial_vs_fluvial_groundsource.tex
+%============================================================================%
+\documentclass[11pt,aspectratio=169]{beamer}
+\usepackage{../../0_utils/BeamerTheme}
+
+\newcommand{\figdir}{../figures/groundsource_floods}
+\graphicspath{{\figdir/}}
+\newcommand{\texdir}{../tables/groundsource_floods/tex}
+\input{\texdir/facts_pluvial_fluvial.tex}
+
+\title{Pluvial Local Rainfall vs.\ Fluvial Upstream Routed Flow}
+\subtitle{Empirical validation of \texttt{prepflow.py} upstream inflow against Groundsource news floods (\PFNCountries{} countries, 2000--2025)}
+\author{Tom Bearpark}
+\date{\today}
+
+\begin{document}
+
+% Unnumbered title page so the 4 self-contained slides number cleanly 1/4 .. 4/4
+\begin{frame}[plain,noframenumbering]
+  \titlepage
+\end{frame}
+
+% ============================================================================
+% SLIDE 1 / 4: DATA
+% ============================================================================
+\begin{frame}{1.\ Data: Groundsource flood polygons, routed upstream inflow \& terrain}
+  \scriptsize
+  \begin{itemize}\setlength{\itemsep}{0.08em}
+    \item \textbf{Observed flood outcomes --- Google Research Groundsource (2000--2025, Zenodo \texttt{18647054})}:
+      \textbf{2,646,302} news-extracted flood polygons ($\sim$5M articles, 80+ languages; median $2.05\,$km$^2$) spatially joined to
+      \textbf{\PFNUnits{} admin units} across the \textbf{\PFNCountries{} countries with routed D8 hydrology}
+      (\texttt{ARG, AUS, BRA, BWA, CAN, CHL, CHN, COL, CPV, CRI, ECU, EU\,[34 ISOs], IND, JPN, KOR, MEX, PER, PHL, THA, USA};
+      \textbf{\PFNBalancedM{}M} unit-months). Deduplicated with a 3-day quiet-window cooldown into four footprint tiers:
+      \begin{itemize}\scriptsize\setlength{\itemsep}{0.06em}
+        \item \textbf{Hyper-local ($\le 50\,$km$^2$ rep-pt)}: \PFEpLocal{} episodes \quad
+          $|$ \quad \textbf{Main ($\le 1{,}000\,$km$^2$)}: \PFEpMain{} episodes
+        \item \textbf{Non-local ($50$--$5{,}000\,$km$^2$)}: \PFEpLarge{} episodes \quad
+          $|$ \quad \textbf{All footprints ($\le 5{,}000\,$km$^2$)}: \PFEpBroad{} episodes
+      \end{itemize}
+
+    \item \textbf{Decomposing pluvial local rain vs.\ fluvial upstream inflow (\texttt{era5land\_admin} + \texttt{hydro\_era5land\_admin})}:
+      \begin{itemize}\scriptsize\setlength{\itemsep}{0.08em}
+        \item \Tt{\textbf{Local monthly rainfall ($R_{i,y,m}$)}}: LandScan-2011 population-weighted monthly $0.1^\circ$ ERA5-Land
+          precipitation falling \emph{directly inside} admin unit $i$ (\texttt{prcp\_total\_mm}).
+        \item \Cc{\textbf{Upstream routed inflow ($U_{i,y,m} = \texttt{upstream\_pop\_p1}$)}}: \texttt{prepflow.py} routes monthly liquid
+          water ($\text{tp\_total} - \Delta\text{SWE}$, rain $+$ snowmelt timing) along the $0.1^\circ$ river network
+          (\texttt{rainfall\_flow}). Subtracting each cell's own rain before population-weighting,
+          $U_{i,y,m} = \sum_{g \in i} w_{i,g}^{\text{pop}} \max(0,\, \text{flow}_{g,y,m} - \text{rain}_{g,y,m})$, isolates
+          \textbf{strictly external water arriving from upstream} (median unit $\bar{U}_i/\bar{R}_i = \PFMedUpRatio{}$, 90th pct
+          $\PFPNinetyUpRatio{}\times$; within-unit $\text{Corr}(z^{\text{rain}}, z^{\text{up}}) = \PFCorrAll{}$).
+      \end{itemize}
+
+    \item \textbf{Terrain \& socio-economic moderators (\PFNTraitUnits{} trait-matched units across 19 countries)}:
+      Centered within-country percentile ranks $\tilde{r}_{i,k} = r_{i,k} - 0.5 \in [-0.5, +0.5]$ for \textbf{riverine floodplain share}
+      (\texttt{hand\_pop\_lt\_5m}, $<5\,$m HAND), \textbf{urban share} (\texttt{urban\_share}, GHSL 2000), \textbf{storm climate}
+      (\texttt{wettest\_day\_mm}, 1981--2010), and \textbf{income} (\texttt{log\_gdppc}, 2021 PPP).
+  \end{itemize}
+\end{frame}
+
+% ============================================================================
+% SLIDE 2 / 4: METHOD & EXACT REGRESSIONS
+% ============================================================================
+\begin{frame}{2.\ Method: within-unit standardisation \& exact estimating equations}
+  \scriptsize
+  \setlength{\abovedisplayskip}{3pt}\setlength{\belowdisplayskip}{3pt}
+  Because drainage areas span orders of magnitude across headwaters vs.\ major river corridors, we standardise both monthly series within
+  each admin unit $i$ over 2000--2025:
+  \[
+    z_{i,y,m}^{\text{rain}} = \frac{R_{i,y,m} - \bar{R}_i}{\sigma_{R,i}}, \qquad
+    z_{i,y,m}^{\text{up}}   = \frac{U_{i,y,m} - \bar{U}_i}{\sigma_{U,i}}
+  \]
+  \begin{itemize}\setlength{\itemsep}{0.28em}
+    \item \textbf{1.\ Joint horse-race across footprint tiers $f$ \& $2\times 2$ \texttt{Urban $\times$ HAND $<5\,$m} archetypes}
+      (\texttt{fixest::fepois}):
+      \[
+        \E\!\left[\text{Episodes}_{i,y,m}^{(f)} \;\middle|\; \mathbf{X}_{i,y,m},\, \mu_{i,m},\, \delta_{c(i),y,m}\right]
+        = \exp\!\Big(
+            \Tt{\beta_{\text{rain}}^{(f)}\, z_{i,y,m}^{\text{rain}}}
+          + \Cc{\beta_{\text{up}}^{(f)}\, z_{i,y,m}^{\text{up}}}
+          + \gamma_1 T_{i,y,m} + \gamma_2 T_{i,y,m}^2
+          + \mu_{i,m} + \delta_{c(i),y,m}
+        \Big)
+      \]
+    \item \textbf{2.\ Simultaneous 4-trait interaction horse-race} ($\tilde{\mathbf{r}}_i = (\tilde{r}_i^{\text{urb}},\,
+      \tilde{r}_i^{\text{HAND}<5\text{m}},\, \tilde{r}_i^{\text{wet}},\, \tilde{r}_i^{\text{GDP}})'$, so $\theta_k$ is the $p_{100}-p_0$ slope shift):
+      \[
+        \E\!\left[\text{Episodes}_{i,y,m}^{\text{main}}\right]
+        = \exp\!\Big(
+            \big(\beta_{\text{rain}} + \boldsymbol{\theta}_{\text{rain}}'\tilde{\mathbf{r}}_i\big) z_{i,y,m}^{\text{rain}}
+          + \big(\beta_{\text{up}} + \boldsymbol{\theta}_{\text{up}}'\tilde{\mathbf{r}}_i\big) z_{i,y,m}^{\text{up}}
+          + \gamma_1 T_{i,y,m} + \gamma_2 T_{i,y,m}^2
+          + \mu_{i,m} + \delta_{c(i),y,m}
+        \Big)
+      \]
+    \item \textbf{Identification \& robustness}:
+      \textbf{(i)} $\mu_{i,m}$ (\texttt{unit $\times$ calendar-month} FE) absorbs time-invariant media density ($3.5\times$ higher dry-day
+      reporting in cities), watershed geometry, and local seasonal monsoon/snowmelt cycles;
+      \textbf{(ii)} $\delta_{c(i),y,m}$ (\texttt{country $\times$ year-month} FE) absorbs the $>400\times$ post-2000 growth of online news
+      (active Poisson sample $N = \PFNActiveObs{}$; verified under \textbf{\texttt{ADM1 $\times$ year-month} FE} and \textbf{full
+      \PFNBalancedM{}M-row LPM});
+      \textbf{(iii)} SEs clustered by \textbf{ADM1} (\PFNClusters{} clusters) + quadratic monthly temperature ($T, T^2$) controls for snowmelt.
+  \end{itemize}
+\end{frame}
+
+% ============================================================================
+% SLIDE 3 / 4: RESULTS
+% ============================================================================
+\begin{frame}{3.\ Results: upstream routed inflow across footprints, terrain \& traits}
+  \centering
+  \includegraphics[width=\linewidth,height=0.61\textheight,keepaspectratio]{fig_coauthor_pluvial_fluvial.pdf}
+
+  \vspace{0.12em}
+  \raggedright\scriptsize
+  \textbf{A}: Jointly, $+1\,$SD local rain (\Tt{$\mathbf{\PFJointRain{}}$}, $z=\PFJointRainZ{}$, $\text{RR}=\PFJointRainRR{}\times$) and
+  $+1\,$SD upstream inflow (\Cc{$\mathbf{\PFJointUp{}}$}, $z=\PFJointUpZ{}$, $\text{RR}=\PFJointUpRR{}\times$) carry $\sim$\PFUpShareLarge{}\%--\PFUpShareMain{}\%
+  upstream weight across \emph{all} footprint tiers---robust to \textbf{\texttt{ADM1 $\times$ ym} FE} (\Tt{$\PFAdmOneRain{}$},
+  \Cc{$\PFAdmOneUp{}$}, $z=\PFAdmOneUpZ{}$) and \textbf{full-panel LPM} (\Tt{$\PFLpmRainPP{}$}\,pp, \Cc{$\PFLpmUpPP{}$}\,pp/mo).
+  \textbf{B}: Uplands respond $\sim 1{:}1$ ($\PFRatioUrbUp{}$--$\PFRatioRurUp{}\times$), rural floodplains shift to $\PFRatioRurFl{}\times$,
+  and \Cc{\textbf{urban floodplains (\texttt{HAND $<5\,$m}) respond $\PFRatioUrbFl{}\times$ more to upstream inflow}} (\Cc{$\PFUrbFlUp{}$}
+  vs.\ \Tt{$\PFUrbFlRain{}$}; LPM \Cc{$\PFLpmUfpUpPP{}$} vs.\ \Tt{$\PFLpmUfpRainPP{}$}\,pp).
+  \textbf{C}: Within-unit SD scaling removes fixed-mm dry-climate sensitivity; \texttt{GDPpc} is null on both ($\PFIntRainGDP{}$, $\PFIntUpGDP{}$).
+\end{frame}
+
+% ============================================================================
+% SLIDE 4 / 4: CONCLUSIONS
+% ============================================================================
+\begin{frame}{4.\ Conclusions: what Groundsource validates for \texttt{hydro/} \& flood modeling}
+  \footnotesize
+  \begin{enumerate}\setlength{\itemsep}{0.28em}
+    \item \textbf{\Cc{Strong external validation of \texttt{prepflow.py} \& \texttt{upstream\_pop\_p1}}}:
+      Even though total routed flow and local rainfall co-move in headwater units, isolating external upstream water
+      ($\text{flow} - \text{rain}$) predicts real observed floods with $z = \PFJointUpZ{}$ above local rain (and $z = \PFAdmOneUpZ{}$
+      even \emph{within the same ADM1 state-month}, where regional storm rainfall is absorbed).
+
+    \item \textbf{Hydrologically sharp mechanism --- even hyper-local ($\le 50\,$km$^2$) floods are often fluvial}:
+      Upstream inflow accounts for \textbf{\PFUpShareLocal{}\%} of the standardised slope on $\le 50\,$km$^2$ polygons and dominates by
+      \textbf{\PFRatioUrbFl{}$\times$} in urban floodplains (\texttt{HAND $<5\,$m}): news articles report localized riverbank overtopping
+      inside downstream cities caused by rain or snowmelt upstream.
+
+    \item \textbf{Within-unit SD scaling captures infrastructure \& channel adaptation}:
+      In raw mm regressions, wet climates flood $\sim 2\times$ less per $+50\,$mm ($p = 2.8\times 10^{-12}$); scaling local rain and
+      upstream inflow by each unit's own historical SD ($\sigma_{R,i}, \sigma_{U,i}$) equalises sensitivity across climates and drainage
+      scales while showing that \textbf{income (\texttt{log\_gdppc}) does not reduce physical flooding} ($\PFIntRainGDP{}$, $\PFIntUpGDP{}$).
+
+    \item \textbf{Actionable takeaway for hydro-climate impact regressions}:
+      Local rainfall alone misses exogenous riverine floods arriving from upstream basins (especially in low-\texttt{HAND} cities).
+      Pairing \textbf{local extreme rainfall} with \textbf{\texttt{upstream\_pop\_p1} ($\times$ \texttt{HAND $<5\,$m})} captures both
+      pluvial flash floods and fluvial river floods across all footprint scales.
+  \end{enumerate}
+\end{frame}
+
+\end{document}

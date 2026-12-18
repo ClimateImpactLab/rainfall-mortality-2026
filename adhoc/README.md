@@ -23,6 +23,15 @@ phl/                  Philippines municipality-level rainfall & temperature
 wind_tc_validation/   Young-Hsiang tropical-cyclone mortality regressions with
                       ERA5-Land wind: replication, head-to-head, diagnostics
                       -> output/slides/wind_tc_validation.tex
+
+groundsource_floods/  Google Groundsource news-derived flood validation across 21
+                      mortality-panel countries (19,913 units, 2000-2025): daily &
+                      monthly rainfall -> flood responses, ERA5-Land vs. CHIRPS
+                      extreme-tail & horse-race validation, local pluvial rain vs.
+                      upstream routed flow across footprints & Urban x HAND terrain,
+                      and 03_panel_full_rainfall daily polynomial -> flood curves
+                      -> output/slides/groundsource_flood_validation.tex
+                      -> output/slides/pluvial_vs_fluvial_groundsource.tex
 ```
 
 Two more folders work differently (see "Extensions of the index pipeline" below): they reuse

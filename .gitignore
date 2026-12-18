@@ -36,12 +36,12 @@ checks/
 # -----------------------
 # LaTeX build artefacts
 # -----------------------
-output/slides/*.aux
-output/slides/*.fls
-output/slides/*.fdb_latexmk
-output/slides/*.nav
-output/slides/*.snm
-output/slides/*.toc
+*.aux
+*.fls
+*.fdb_latexmk
+*.nav
+*.snm
+*.toc
 
 # -----------------------
 # Local copies of input data
@@ -63,10 +63,13 @@ local_data/
 # -----------------------
 output/data/phl/
 output/data/wind_tc_validation/
+output/data/groundsource_floods/
 output/figures/phl/
 output/figures/wind_tc_validation/
+output/figures/groundsource_floods/
 output/tables/phl/
 output/tables/wind_tc_validation/
+output/tables/groundsource_floods/
 
 # Drought results (regression CSVs, figures, tables), rebuilt by the scripts
 # in 2_analysis/drought/
